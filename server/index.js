@@ -11,6 +11,27 @@ const app = express();
 const port = Number(process.env.API_PORT || 8787);
 app.use(express.json({ limit: '32kb' }));
 
+// The production demo user is pinned to one Firebase UID and one synthetic school.
+const productionDemoUid = '3EO0zmZW5DZxYPuEZypSN25j2RC2';
+const productionDemoSchoolId = 'demo-school';
+let productionDemoSchoolReady;
+
+function ensureProductionDemoSchool() {
+  if (!productionDemoSchoolReady) {
+    productionDemoSchoolReady = db.collection('schools').doc(productionDemoSchoolId).set({
+      name: 'SMA Cendekia Nusantara',
+      city: 'Bandung',
+      academicYear: '2026/2027',
+      semester: 'Ganjil',
+      updatedAt: FieldValue.serverTimestamp(),
+    }, { merge: true }).catch((error) => {
+      productionDemoSchoolReady = undefined;
+      throw error;
+    });
+  }
+  return productionDemoSchoolReady;
+}
+
 app.get('/api/health', (_req, res) => {
   res.json({ ok: true, mode: process.env.FIRESTORE_EMULATOR_HOST ? 'emulator' : 'firebase' });
 });
@@ -21,10 +42,13 @@ async function requireSchoolAdmin(req, res, next) {
 
   try {
     const claims = await adminAuth.verifyIdToken(token);
-    if (claims.role !== 'school-admin' || !claims.schoolId) {
+    const isProductionDemo = claims.uid === productionDemoUid;
+    if (!isProductionDemo && (claims.role !== 'school-admin' || !claims.schoolId)) {
       return res.status(403).json({ error: 'Akses khusus administrator sekolah.' });
     }
-    req.admin = { uid: claims.uid, email: claims.email, schoolId: claims.schoolId };
+    const schoolId = isProductionDemo ? productionDemoSchoolId : claims.schoolId;
+    if (isProductionDemo) await ensureProductionDemoSchool();
+    req.admin = { uid: claims.uid, email: claims.email, schoolId };
     next();
   } catch {
     res.status(401).json({ error: 'Sesi tidak valid. Silakan masuk kembali.' });
