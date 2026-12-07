@@ -2,7 +2,7 @@ import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react'
 import {
     ArrowDownLeft, ArrowDownRight, ArrowRight, Bell, BookOpen, CalendarDays, Check,
     ChevronDown, ChevronRight, CircleHelp, Clock3, ClipboardList, Download,
-    GraduationCap, LayoutDashboard, LogOut, Menu, Monitor, Moon,
+    LayoutDashboard, LogOut, Menu, Monitor, Moon,
     Plus, Search, Settings2, ShieldCheck, Sun, Users, Wallet, X,
 } from 'lucide-react';
 import { onAuthStateChanged, signInWithEmailAndPassword, signOut } from 'firebase/auth';
@@ -299,7 +299,7 @@ function App() {
         } catch (error) { setNotice(error.message || 'File backup tidak dapat dipulihkan.'); return false; }
     };
 
-    if (user === undefined) return <div className="boot-screen"><span className="brand-mark"><GraduationCap size={22} /></span><span>Menyiapkan ruang kerja…</span></div>;
+    if (user === undefined) return <div className="boot-screen"><span className="brand-mark"><ClassifyMark /></span><span>Menyiapkan ruang kerja…</span></div>;
     if (!user) return <LoginScreen email={loginEmail} setEmail={setLoginEmail} password={loginPassword} setPassword={setLoginPassword} onSubmit={handleLogin} error={loginError} busy={loginBusy} darkMode={darkMode} onToggleTheme={() => setThemeMode(darkMode ? 'light' : 'dark')} />;
 
     const titleForHeader = school?.name || 'SMA Cendekia Nusantara';
@@ -309,7 +309,7 @@ function App() {
             {mobileNavOpen && <button className="mobile-scrim" aria-label="Tutup menu" onClick={() => setMobileNavOpen(false)} />}
             <aside className={`sidebar ${mobileNavOpen ? 'is-open' : ''}`} aria-label="Navigasi utama">
                 <div className="brand-lockup">
-                    <span className="brand-mark"><GraduationCap size={23} strokeWidth={2.2} /></span>
+                    <span className="brand-mark"><ClassifyMark /></span>
                     <span className="brand-name">Classify<small>PORTAL SEKOLAH</small></span>
                     <button className="icon-button sidebar-close" aria-label="Tutup navigasi" onClick={() => setMobileNavOpen(false)}><X size={18} /></button>
                 </div>
@@ -406,7 +406,7 @@ function LoginScreen({ email, setEmail, password, setPassword, onSubmit, error, 
     return <main className="login-page">
         <button className="login-theme icon-button" aria-label={darkMode ? 'Aktifkan mode terang' : 'Aktifkan mode gelap'} onClick={onToggleTheme}>{darkMode ? <Sun size={18} /> : <Moon size={18} />}</button>
         <section className="login-card">
-            <div className="login-brand"><span className="brand-mark"><GraduationCap size={24} /></span><span className="brand-name">Classify<small>PORTAL SEKOLAH</small></span></div>
+            <div className="login-brand"><span className="brand-mark"><ClassifyMark /></span><span className="brand-name">Classify<small>PORTAL SEKOLAH</small></span></div>
             <div className="login-illustration" aria-hidden="true"><div className="orbit orbit-one" /><div className="orbit orbit-two" /><span className="login-book book-back" /><span className="login-book book-mid" /><span className="login-book book-front" /><span className="book-spark spark-a">✦</span><span className="book-spark spark-b">✦</span><span className="book-plant">⌁</span></div>
             <div className="login-copy"><span className="login-eyebrow">ADMINISTRATOR SEKOLAH</span><h1>Ruang sekolahmu,<br /><em>lebih tertata.</em></h1><p>Masuk untuk memantau aktivitas sekolah dan menjaga semuanya berjalan baik hari ini.</p></div>
             <form className="login-form" onSubmit={onSubmit}>
@@ -421,6 +421,10 @@ function LoginScreen({ email, setEmail, password, setPassword, onSubmit, error, 
             <p className="login-legal">Dengan masuk, kamu menyetujui ketentuan penggunaan Classify.</p>
         </section>
     </main>;
+}
+
+function ClassifyMark() {
+    return <img className="classify-mark" src="/classify-mark.svg" alt="" aria-hidden="true" />;
 }
 
 function DashboardView({ data, calendarEvents, loading, onNavigate, onAdd }) {

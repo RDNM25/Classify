@@ -890,6 +890,8 @@ h1, h2, h3, .brand-name, .class-card h2 { font-family: var(--font-display); }
 .app-shell { grid-template-columns: 240px minmax(0, 1fr); }
 .sidebar { padding: 25px 16px 17px; }
 .brand-mark { color: var(--on-primary); border-radius: 50%; background: var(--primary); }
+.brand-mark { overflow: visible; border-radius: 0; background: transparent; }
+.classify-mark { display: block; width: 100%; height: 100%; border-radius: 34%; }
 .brand-name { font-weight: 700; letter-spacing: -.04em; }
 .brand-name > span { color: var(--plum); }
 .school-switcher { min-height: 54px; border-radius: 20px; }
