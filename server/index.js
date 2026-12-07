@@ -146,8 +146,20 @@ app.post('/api/members', async (req, res, next) => {
 
 app.get('/api/classes', async (req, res, next) => {
   try {
-    const snap = await schoolRef(req, 'classes').orderBy('name').get();
-    res.json({ classes: snap.docs.map(asRecord) });
+    const [classesSnap, studentsSnap] = await Promise.all([
+      schoolRef(req, 'classes').orderBy('name').get(),
+      schoolRef(req, 'members').where('role', '==', 'student').get(),
+    ]);
+    const studentCounts = new Map();
+    for (const studentDoc of studentsSnap.docs) {
+      const classId = studentDoc.data().classId;
+      if (classId) studentCounts.set(classId, (studentCounts.get(classId) || 0) + 1);
+    }
+    const classes = classesSnap.docs.map((doc) => ({
+      ...asRecord(doc),
+      studentCount: studentCounts.get(doc.id) || 0,
+    }));
+    res.json({ classes });
   } catch (error) { next(error); }
 });
 
