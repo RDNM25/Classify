@@ -1,0 +1,11 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // All browser data access goes through the authenticated server API.
+    // The Firebase Admin SDK on the server bypasses these client rules.
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}
