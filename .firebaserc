@@ -1,5 +1,6 @@
 {
   "projects": {
-    "default": "demo-tugasnih-admin"
+    "default": "classify-63510",
+    "local": "demo-tugasnih-admin"
   }
 }

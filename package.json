@@ -1,5 +1,5 @@
 {
-  "name": "tugasnih-school-admin",
+  "name": "classify-school-admin",
   "private": true,
   "version": "0.1.0",
   "type": "module",
@@ -12,6 +12,7 @@
     "emulators": "firebase emulators:start --only auth,firestore --project demo-tugasnih-admin",
     "seed:emulator": "node scripts/seed-emulator.js",
     "api": "node server/index.js",
+    "provision:admin": "node scripts/provision-admin.js",
     "build": "vite build"
   },
   "dependencies": {

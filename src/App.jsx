@@ -52,8 +52,9 @@ function App() {
     const [notice, setNotice] = useState('');
     const [dialog, setDialog] = useState(null);
     const [searchQuery, setSearchQuery] = useState('');
-    const [loginEmail, setLoginEmail] = useState('admin@tugasnih.local');
-    const [loginPassword, setLoginPassword] = useState('TugasNih2026!');
+    const useDemoCredentials = import.meta.env.DEV && import.meta.env.VITE_USE_FIREBASE_EMULATORS === 'true';
+    const [loginEmail, setLoginEmail] = useState(useDemoCredentials ? 'admin@tugasnih.local' : '');
+    const [loginPassword, setLoginPassword] = useState(useDemoCredentials ? 'TugasNih2026!' : '');
     const [loginError, setLoginError] = useState('');
     const [loginBusy, setLoginBusy] = useState(false);
 
@@ -181,7 +182,7 @@ function App() {
             <aside className={`sidebar ${mobileNavOpen ? 'is-open' : ''}`} aria-label="Navigasi utama">
                 <div className="brand-lockup">
                     <span className="brand-mark"><GraduationCap size={23} strokeWidth={2.2} /></span>
-                    <span className="brand-name">tugas<span>nih</span><small>PORTAL SEKOLAH</small></span>
+                    <span className="brand-name">Classify<small>PORTAL SEKOLAH</small></span>
                     <button className="icon-button sidebar-close" aria-label="Tutup navigasi" onClick={() => setMobileNavOpen(false)}><X size={18} /></button>
                 </div>
 
@@ -210,7 +211,7 @@ function App() {
                         <span className="help-icon"><CircleHelp size={17} /></span>
                         <strong>Butuh bantuan?</strong>
                         <span>Tim kami siap membantu.</span>
-                        <button onClick={() => setNotice('Hubungi tim TugasNih melalui support@tugasnih.id.')}>Hubungi kami <ArrowRight size={14} /></button>
+                        <button onClick={() => setNotice('Hubungi administrator sekolah untuk mendapatkan bantuan.')}>Hubungi kami <ArrowRight size={14} /></button>
                     </div>
                     <button className={`nav-link ${activePage === 'settings' ? 'active' : ''}`} onClick={() => { setActivePage('settings'); setMobileNavOpen(false); }} aria-current={activePage === 'settings' ? 'page' : undefined}>
                         <Settings2 size={18} strokeWidth={1.9} /><span>Pengaturan</span>
@@ -261,7 +262,7 @@ function App() {
                     {activePage === 'reports' && <ReportsView members={pageData.reportMembers || []} attendance={pageData.reportAttendance || []} payments={pageData.reportPayments || []} summary={pageData.reportSummary} loading={loading} />}
                     {activePage === 'settings' && <SettingsView darkMode={darkMode} onToggleTheme={() => setDarkMode((value) => !value)} connection={connection} onLogout={handleLogout} />}
 
-                    <footer className="page-footer"><span>© 2026 TugasNih</span><span className="footer-links"><button onClick={() => setNotice('Panduan admin sekolah sedang disiapkan.')}>Panduan</button><button onClick={() => setNotice('Hubungi support@tugasnih.id untuk bantuan.')}>Bantuan</button><span className="footer-version">Versi prototipe</span></span></footer>
+                    <footer className="page-footer"><span>© 2026 Classify</span><span className="footer-links"><button onClick={() => setNotice('Panduan admin sekolah sedang disiapkan.')}>Panduan</button><button onClick={() => setNotice('Hubungi administrator sekolah untuk mendapatkan bantuan.')}>Bantuan</button><span className="footer-version">Versi prototipe</span></span></footer>
                 </div>
             </main>
 
@@ -275,7 +276,7 @@ function LoginScreen({ email, setEmail, password, setPassword, onSubmit, error, 
     return <main className="login-page">
         <button className="login-theme icon-button" aria-label={darkMode ? 'Aktifkan mode terang' : 'Aktifkan mode gelap'} onClick={onToggleTheme}>{darkMode ? <Sun size={18} /> : <Moon size={18} />}</button>
         <section className="login-card">
-            <div className="login-brand"><span className="brand-mark"><GraduationCap size={24} /></span><span className="brand-name">tugas<span>nih</span><small>PORTAL SEKOLAH</small></span></div>
+            <div className="login-brand"><span className="brand-mark"><GraduationCap size={24} /></span><span className="brand-name">Classify<small>PORTAL SEKOLAH</small></span></div>
             <div className="login-illustration" aria-hidden="true"><div className="orbit orbit-one" /><div className="orbit orbit-two" /><span className="login-book book-back" /><span className="login-book book-mid" /><span className="login-book book-front" /><span className="book-spark spark-a">✦</span><span className="book-spark spark-b">✦</span><span className="book-plant">⌁</span></div>
             <div className="login-copy"><span className="login-eyebrow">ADMINISTRATOR SEKOLAH</span><h1>Ruang sekolahmu,<br /><em>lebih tertata.</em></h1><p>Masuk untuk memantau aktivitas sekolah dan menjaga semuanya berjalan baik hari ini.</p></div>
             <form className="login-form" onSubmit={onSubmit}>
@@ -287,7 +288,7 @@ function LoginScreen({ email, setEmail, password, setPassword, onSubmit, error, 
                 <button className="button button-primary login-submit" type="submit" disabled={busy}>{busy ? 'Menghubungkan…' : 'Masuk ke portal'}<ArrowRight size={17} /></button>
             </form>
             <div className="login-demo-note"><ShieldCheck size={16} /><span><strong>Akun demo siap dicoba</strong><small>Data contoh aman di Firebase Emulator lokal.</small></span></div>
-            <p className="login-legal">Dengan masuk, kamu menyetujui ketentuan penggunaan TugasNih.</p>
+            <p className="login-legal">Dengan masuk, kamu menyetujui ketentuan penggunaan Classify.</p>
         </section>
     </main>;
 }

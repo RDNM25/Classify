@@ -1,8 +1,12 @@
 node_modules/
 dist/
+.vercel/
 .env
 .env.*
 !.env.example
+serviceAccountKey.json
+service-account*.json
+*-firebase-adminsdk-*.json
 .impeccable/review/
 .impeccable/build/
 .firebase/

@@ -12,7 +12,7 @@ React, JavaScript, and Vite. Local prototype first. Firebase Firestore is the re
 
 ## Users
 
-Primary user: a school administrator using a web portal to manage school records and operations. Teachers use a separate teacher workspace, and students use the TugasNih mobile companion.
+Primary user: a school administrator using the Classify web portal to manage school records and operations. Teachers use a separate teacher workspace, and students use a separate mobile companion.
 
 ## Product Purpose
 

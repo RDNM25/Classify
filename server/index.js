@@ -1,6 +1,8 @@
 import dotenv from 'dotenv';
-dotenv.config({ path: '.env.local' });
-dotenv.config();
+if (!process.env.VERCEL) {
+  dotenv.config({ path: '.env.local' });
+  dotenv.config();
+}
 import express from 'express';
 import { FieldValue } from 'firebase-admin/firestore';
 import { adminAuth, db } from './firebaseAdmin.js';
@@ -209,4 +211,8 @@ app.use((error, _req, res, _next) => {
   res.status(500).json({ error: 'Terjadi kendala saat menyimpan data. Coba lagi sebentar.' });
 });
 
-app.listen(port, '127.0.0.1', () => console.log(`TugasNih API listening at http://127.0.0.1:${port}`));
+export default app;
+
+if (!process.env.VERCEL) {
+  app.listen(port, '127.0.0.1', () => console.log(`Classify API listening at http://127.0.0.1:${port}`));
+}
