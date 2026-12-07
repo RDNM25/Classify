@@ -9,6 +9,7 @@ import { onAuthStateChanged, signInWithEmailAndPassword, signOut } from 'firebas
 import { auth } from './lib/firebaseClient';
 import { apiRequest } from './services/api';
 import { BackupPanel, ClassManagementView, ManagementWorkspace } from './AdminFeatures.jsx';
+import DashboardCalendar from './components/DashboardCalendar.jsx';
 
 const AttendanceChart = lazy(() => import('./components/AttendanceChart.jsx'));
 const FinanceDonut = lazy(() => import('./components/FinanceDonut.jsx'));
@@ -118,9 +119,11 @@ function App() {
         }
         try {
             if (activePage === 'dashboard') {
-                const [summary, profile] = await Promise.all([loadDashboard(), apiRequest('/me')]);
+                const [summary, profile, calendar] = await Promise.all([
+                    loadDashboard(), apiRequest('/me'), apiRequest('/events').catch(() => ({ events: [] })),
+                ]);
                 setSchool(profile.school);
-                setPageData((data) => ({ ...data, dashboard: summary }));
+                setPageData((data) => ({ ...data, dashboard: summary, calendarEvents: calendar.events }));
             } else if (activePage === 'members') {
                 const [result, classResult] = await Promise.all([
                     apiRequest(`/members?q=${encodeURIComponent(searchQuery)}`), apiRequest('/classes'),
@@ -169,7 +172,11 @@ function App() {
         const refreshData = () => {
             if (document.visibilityState !== 'visible') return;
             if (activePage !== 'reports') loadDashboard().catch(() => {});
-            if (activePage !== 'dashboard') loadCurrentPage({ silent: true });
+            if (activePage === 'dashboard') {
+                apiRequest('/events').then((result) => setPageData((data) => ({ ...data, calendarEvents: result.events }))).catch(() => {});
+            } else {
+                loadCurrentPage({ silent: true });
+            }
         };
         const timer = window.setInterval(refreshData, 30_000);
         return () => window.clearInterval(timer);
@@ -374,7 +381,7 @@ function App() {
                     {connection === 'emulator' && <div className="demo-banner"><span className="demo-spark"><ShieldCheck size={16} /></span><span><strong>Mode demo aktif</strong> — Data tersimpan di Firebase Emulator pada perangkat ini.</span><button aria-label="Tutup informasi mode demo" onClick={(event) => event.currentTarget.parentElement.remove()}><X size={15} /></button></div>}
                     {pageError && <div className="error-banner" role="alert"><span>{pageError}</span><button className="text-button" onClick={loadCurrentPage}>Coba lagi</button></div>}
 
-                    {activePage === 'dashboard' && <DashboardView data={dashboard} loading={loading} onNavigate={setActivePage} onAdd={openDialog} />}
+                    {activePage === 'dashboard' && <DashboardView data={dashboard} calendarEvents={pageData.calendarEvents || []} loading={loading} onNavigate={setActivePage} onAdd={openDialog} />}
                     {activePage === 'members' && <MembersView rows={pageData.members || []} classes={pageData.classes || []} loading={loading} query={searchQuery} setQuery={setSearchQuery} onEdit={(record) => openDialog('member', record)} onToggleStatus={toggleMemberStatus} onCreateAccess={createMemberAccess} />}
                     {activePage === 'classes' && <ClassManagementView rows={pageData.classes || []} students={pageData.students || []} loading={loading} onEdit={(record) => openDialog('class', record)} onManageStudents={() => { setSearchQuery(''); setActivePage('members'); }} />}
                     {activePage === 'attendance' && <AttendanceView rows={pageData.attendance || []} students={pageData.students || []} classes={pageData.classes || []} loading={loading} onRecord={() => openDialog('attendance')} onEdit={(record) => openDialog('attendance', record)} />}
@@ -416,7 +423,7 @@ function LoginScreen({ email, setEmail, password, setPassword, onSubmit, error, 
     </main>;
 }
 
-function DashboardView({ data, loading, onNavigate, onAdd }) {
+function DashboardView({ data, calendarEvents, loading, onNavigate, onAdd }) {
     const totals = data?.totals || {};
     const attendance = data?.attendance || {};
     const history = attendance.history || [];
@@ -459,6 +466,8 @@ function DashboardView({ data, loading, onNavigate, onAdd }) {
             </section>
 
         </div>
+
+        <DashboardCalendar events={calendarEvents} onAddEvent={(date) => onAdd('event', null, { startsAt: datetimeLocalAt(date, 9) })} />
 
         <div className="dashboard-bottom">
             <section className="panel finance-panel">
@@ -737,6 +746,11 @@ function datetimeLocalValue(value) {
     const date = value ? getEventDate(value) : new Date();
     if (Number.isNaN(date.valueOf())) return '';
     return `${dateInputValue(date)}T${String(date.getHours()).padStart(2, '0')}:${String(date.getMinutes()).padStart(2, '0')}`;
+}
+function datetimeLocalAt(value, hour = 9) {
+    const date = new Date(value);
+    date.setHours(hour, 0, 0, 0);
+    return datetimeLocalValue(date);
 }
 function downloadJson(value, filename) {
     const url = URL.createObjectURL(new Blob([JSON.stringify(value, null, 2)], { type: 'application/json' }));

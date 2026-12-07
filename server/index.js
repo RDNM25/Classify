@@ -16,6 +16,7 @@ app.use(express.json({ limit: '5mb' }));
 const productionDemoUid = '3EO0zmZW5DZxYPuEZypSN25j2RC2';
 const productionDemoSchoolId = 'demo-school';
 let productionDemoSchoolReady;
+const holidayCache = new Map();
 
 async function seedProductionDemoSchool() {
   const sample = buildDemoData({ actorUid: productionDemoUid });
@@ -626,6 +627,59 @@ app.get('/api/events', async (req, res, next) => {
     const snap = await schoolRef(req, 'events').orderBy('startsAt', 'asc').get();
     res.json({ events: snap.docs.map(asRecord) });
   } catch (error) { next(error); }
+});
+
+app.get('/api/holidays', async (req, res) => {
+  const year = Number(req.query.year || new Date().getFullYear());
+  if (!Number.isInteger(year) || year < 2020 || year > 2100) {
+    return res.status(400).json({ error: 'Tahun kalender tidak valid.' });
+  }
+
+  const cached = holidayCache.get(year);
+  if (cached && Date.now() - cached.cachedAt < 12 * 60 * 60 * 1000) {
+    res.set('Cache-Control', 'private, max-age=3600');
+    return res.json(cached.data);
+  }
+
+  let data;
+  try {
+    const response = await fetch(`https://liburin.vercel.app/api?year=${year}`, { signal: AbortSignal.timeout(7000) });
+    if (!response.ok) throw new Error(`Holiday provider returned ${response.status}.`);
+    const records = await response.json();
+    if (!Array.isArray(records)) throw new Error('Holiday provider returned an invalid response.');
+    const holidays = records
+      .filter((item) => item && /^\d{4}-\d{2}-\d{2}$/.test(item.date || '') && item.date.startsWith(`${year}-`) && typeof item.name === 'string')
+      .map((item, index) => ({
+        id: `holiday-${year}-${index}`,
+        date: item.date,
+        name: cleanString(item.name, 160),
+        type: cleanString(item.type, 40) || 'Libur Nasional',
+      }));
+    if (!holidays.length) throw new Error('Holiday provider returned no records.');
+    data = { year, source: 'Kalenderku.id via Liburin', holidays };
+  } catch {
+    try {
+      const response = await fetch(`https://date.nager.at/api/v3/PublicHolidays/${year}/ID`, { signal: AbortSignal.timeout(7000) });
+      if (!response.ok) throw new Error(`Fallback holiday provider returned ${response.status}.`);
+      const records = await response.json();
+      if (!Array.isArray(records)) throw new Error('Fallback holiday provider returned an invalid response.');
+      const holidays = records
+        .filter((item) => item && /^\d{4}-\d{2}-\d{2}$/.test(item.date || '') && item.date.startsWith(`${year}-`) && typeof (item.localName || item.name) === 'string')
+        .map((item, index) => ({
+          id: `holiday-${year}-${index}`,
+          date: item.date,
+          name: cleanString(item.localName || item.name, 160),
+          type: 'Libur Nasional',
+        }));
+      data = { year, source: 'Nager.Date', holidays };
+    } catch {
+      return res.status(502).json({ error: 'Data hari libur sementara tidak tersedia.' });
+    }
+  }
+
+  holidayCache.set(year, { cachedAt: Date.now(), data });
+  res.set('Cache-Control', 'private, max-age=3600');
+  return res.json(data);
 });
 
 app.post('/api/events', async (req, res, next) => {
