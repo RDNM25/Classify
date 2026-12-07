@@ -1,13 +1,14 @@
 import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react';
 import {
     ArrowDownLeft, ArrowDownRight, ArrowRight, Bell, BookOpen, CalendarDays, Check,
-    ChevronDown, ChevronLeft, ChevronRight, CircleHelp, Clock3, Download,
-    GraduationCap, LayoutDashboard, LogOut, Menu, Moon, MoreHorizontal,
+    ChevronDown, ChevronRight, CircleHelp, Clock3, ClipboardList, Download,
+    GraduationCap, LayoutDashboard, LogOut, Menu, Moon,
     Plus, Search, Settings2, ShieldCheck, Sun, Users, Wallet, X,
 } from 'lucide-react';
 import { onAuthStateChanged, signInWithEmailAndPassword, signOut } from 'firebase/auth';
 import { auth } from './lib/firebaseClient';
 import { apiRequest } from './services/api';
+import { BackupPanel, ClassManagementView, ManagementWorkspace } from './AdminFeatures.jsx';
 
 const AttendanceChart = lazy(() => import('./components/AttendanceChart.jsx'));
 const FinanceDonut = lazy(() => import('./components/FinanceDonut.jsx'));
@@ -16,9 +17,10 @@ const navigation = [
     { id: 'dashboard', label: 'Ringkasan', icon: LayoutDashboard, group: 'Menu utama' },
     { id: 'members', label: 'Pengguna', icon: Users, group: 'Menu utama' },
     { id: 'classes', label: 'Kelas', icon: BookOpen, group: 'Menu utama' },
-    { id: 'events', label: 'Jadwal', icon: CalendarDays, group: 'Menu utama' },
+    { id: 'events', label: 'Akademik', icon: CalendarDays, group: 'Menu utama' },
     { id: 'attendance', label: 'Kehadiran', icon: Check, group: 'Operasional' },
     { id: 'payments', label: 'Uang kas', icon: Wallet, group: 'Operasional' },
+    { id: 'admin', label: 'Administrasi', icon: ClipboardList, group: 'Operasional' },
     { id: 'reports', label: 'Laporan', icon: Download, group: 'Operasional' },
 ];
 
@@ -28,7 +30,8 @@ const pageMeta = {
     classes: { title: 'Data kelas', description: 'Atur rombongan belajar dan wali kelas.' },
     attendance: { title: 'Kehadiran', description: 'Catat dan pantau kehadiran siswa.' },
     payments: { title: 'Uang kas', description: 'Pantau pembayaran dan iuran sekolah.' },
-    events: { title: 'Agenda sekolah', description: 'Rencanakan kegiatan dan jadwal akademik.' },
+    events: { title: 'Akademik & kalender', description: 'Kelola mata pelajaran, jadwal, penilaian, dan kalender akademik.' },
+    admin: { title: 'Administrasi sekolah', description: 'Atur seragam, piket, kegiatan, hari libur, dan pengumuman.' },
     reports: { title: 'Laporan sekolah', description: 'Ringkasan untuk membantu sekolah mengambil langkah berikutnya.' },
     settings: { title: 'Pengaturan', description: 'Atur preferensi portal admin sekolah.' },
 };
@@ -51,6 +54,7 @@ function App() {
     const [pageError, setPageError] = useState('');
     const [notice, setNotice] = useState('');
     const [dialog, setDialog] = useState(null);
+    const [accountSetupLink, setAccountSetupLink] = useState('');
     const [searchQuery, setSearchQuery] = useState('');
     const useDemoCredentials = import.meta.env.DEV && import.meta.env.VITE_USE_FIREBASE_EMULATORS === 'true';
     const [loginEmail, setLoginEmail] = useState(useDemoCredentials ? 'admin@tugasnih.local' : '');
@@ -77,10 +81,12 @@ function App() {
         return result;
     }, []);
 
-    const loadCurrentPage = useCallback(async () => {
+    const loadCurrentPage = useCallback(async ({ silent = false } = {}) => {
         if (!user) return;
-        setLoading(true);
-        setPageError('');
+        if (!silent) {
+            setLoading(true);
+            setPageError('');
+        }
         try {
             if (activePage === 'dashboard') {
                 const [summary, profile] = await Promise.all([loadDashboard(), apiRequest('/me')]);
@@ -92,8 +98,8 @@ function App() {
                 ]);
                 setPageData((data) => ({ ...data, members: result.members, classes: classResult.classes }));
             } else if (activePage === 'classes') {
-                const result = await apiRequest('/classes');
-                setPageData((data) => ({ ...data, classes: result.classes }));
+                const [classResult, studentResult, teacherResult] = await Promise.all([apiRequest('/classes'), apiRequest('/members?role=student'), apiRequest('/members?role=teacher')]);
+                setPageData((data) => ({ ...data, classes: classResult.classes, students: studentResult.members, teachers: teacherResult.members }));
             } else if (activePage === 'attendance') {
                 const [attendanceResult, membersResult, classResult] = await Promise.all([apiRequest('/attendance'), apiRequest('/members?role=student'), apiRequest('/classes')]);
                 setPageData((data) => ({ ...data, attendance: attendanceResult.attendance, students: membersResult.members, classes: classResult.classes }));
@@ -101,22 +107,44 @@ function App() {
                 const [paymentsResult, membersResult, classResult] = await Promise.all([apiRequest('/payments'), apiRequest('/members?role=student'), apiRequest('/classes')]);
                 setPageData((data) => ({ ...data, payments: paymentsResult.payments, students: membersResult.members, classes: classResult.classes }));
             } else if (activePage === 'events') {
-                const result = await apiRequest('/events');
-                setPageData((data) => ({ ...data, events: result.events }));
-            } else if (activePage === 'reports') {
-                const [summary, members, attendance, payments] = await Promise.all([
-                    loadDashboard(), apiRequest('/members'), apiRequest('/attendance'), apiRequest('/payments'),
+                const [events, subjects, schedules, assignments, grades, classes, teachers, students] = await Promise.all([
+                    apiRequest('/events'), apiRequest('/resources/subjects'), apiRequest('/resources/schedules'),
+                    apiRequest('/resources/assignments'), apiRequest('/resources/grades'), apiRequest('/classes'),
+                    apiRequest('/members?role=teacher'), apiRequest('/members?role=student'),
                 ]);
-                setPageData((data) => ({ ...data, reportSummary: summary, reportMembers: members.members, reportAttendance: attendance.attendance, reportPayments: payments.payments }));
+                setPageData((data) => ({ ...data, events: events.events, subjects: subjects.items, schedules: schedules.items, assignments: assignments.items, grades: grades.items, classes: classes.classes, teachers: teachers.members, students: students.members }));
+            } else if (activePage === 'admin') {
+                const [uniforms, duties, events, classes] = await Promise.all([apiRequest('/resources/uniforms'), apiRequest('/resources/duties'), apiRequest('/events'), apiRequest('/classes')]);
+                setPageData((data) => ({ ...data, uniforms: uniforms.items, duties: duties.items, events: events.events, classes: classes.classes }));
+            } else if (activePage === 'reports') {
+                const [summary, members, attendance, payments, grades, events, assignments, auditLogs] = await Promise.all([
+                    loadDashboard(), apiRequest('/members'), apiRequest('/attendance'), apiRequest('/payments'),
+                    apiRequest('/resources/grades'), apiRequest('/events'), apiRequest('/resources/assignments'), apiRequest('/audit-logs?limit=100'),
+                ]);
+                setPageData((data) => ({ ...data, reportSummary: summary, reportMembers: members.members, reportAttendance: attendance.attendance, reportPayments: payments.payments, reportGrades: grades.items, reportEvents: events.events, reportAssignments: assignments.items, reportAuditLogs: auditLogs.logs }));
+            } else if (activePage === 'settings') {
+                const profile = await apiRequest('/me');
+                setSchool(profile.school);
             }
         } catch (error) {
-            setPageError(error.message || 'Data belum dapat dimuat.');
+            if (!silent) setPageError(error.message || 'Data belum dapat dimuat.');
         } finally {
-            setLoading(false);
+            if (!silent) setLoading(false);
         }
     }, [activePage, loadDashboard, searchQuery, user]);
 
     useEffect(() => { loadCurrentPage(); }, [loadCurrentPage]);
+
+    useEffect(() => {
+        if (!user) return undefined;
+        const refreshData = () => {
+            if (document.visibilityState !== 'visible') return;
+            if (activePage !== 'reports') loadDashboard().catch(() => {});
+            if (activePage !== 'dashboard') loadCurrentPage({ silent: true });
+        };
+        const timer = window.setInterval(refreshData, 30_000);
+        return () => window.clearInterval(timer);
+    }, [activePage, loadCurrentPage, loadDashboard, user]);
 
     useEffect(() => {
         if (!notice) return undefined;
@@ -149,27 +177,91 @@ function App() {
         if (!dialog) return;
         const formData = new FormData(event.currentTarget);
         const payload = Object.fromEntries(formData.entries());
+        const recordId = dialog.record?.id;
+        const method = recordId ? 'PATCH' : 'POST';
         try {
-            if (dialog.type === 'member') await apiRequest('/members', { method: 'POST', body: JSON.stringify(payload) });
-            if (dialog.type === 'class') await apiRequest('/classes', { method: 'POST', body: JSON.stringify(payload) });
-            if (dialog.type === 'payment') await apiRequest('/payments', { method: 'POST', body: JSON.stringify(payload) });
-            if (dialog.type === 'event') await apiRequest('/events', { method: 'POST', body: JSON.stringify(payload) });
+            let setupLink = '';
+            if (dialog.type === 'member') {
+                const result = await apiRequest(`/members${recordId ? `/${recordId}` : ''}`, { method, body: JSON.stringify(payload) });
+                setupLink = result.setupLink || '';
+            }
+            if (dialog.type === 'class') await apiRequest(`/classes${recordId ? `/${recordId}` : ''}`, { method, body: JSON.stringify(payload) });
+            if (dialog.type === 'payment') await apiRequest(`/payments${recordId ? `/${recordId}` : ''}`, { method, body: JSON.stringify(payload) });
+            if (dialog.type === 'event') {
+                payload.startsAt = new Date(payload.startsAt).toISOString();
+                await apiRequest(`/events${recordId ? `/${recordId}` : ''}`, { method, body: JSON.stringify(payload) });
+            }
             if (dialog.type === 'attendance') {
                 const student = pageData.students?.find((entry) => entry.id === payload.studentId);
-                await apiRequest('/attendance', {
-                    method: 'POST',
+                await apiRequest(`/attendance${recordId ? `/${recordId}` : ''}`, {
+                    method,
                     body: JSON.stringify({ ...payload, date: new Date().toISOString().slice(0, 10), status: payload.status, classId: student?.classId }),
                 });
             }
+            if (['subjects', 'schedules', 'assignments', 'grades', 'uniforms', 'duties'].includes(dialog.type)) {
+                if (dialog.type === 'assignments') payload.dueAt = new Date(payload.dueAt).toISOString();
+                await apiRequest(`/resources/${dialog.type}${recordId ? `/${recordId}` : ''}`, { method, body: JSON.stringify(payload) });
+            }
             setDialog(null);
-            setNotice('Data berhasil disimpan.');
+            setNotice(setupLink ? 'Akun dibuat. Bagikan tautan untuk mengatur kata sandi.' : recordId ? 'Perubahan berhasil disimpan.' : 'Data berhasil disimpan.');
+            if (setupLink) setAccountSetupLink(setupLink);
             await Promise.all([loadCurrentPage(), loadDashboard()]);
         } catch (error) {
             setNotice(error.message || 'Data belum berhasil disimpan.');
         }
     };
 
-    const openDialog = (type) => setDialog({ type });
+    const openDialog = (type, record = null, initialValues = {}) => setDialog({ type, record, initialValues });
+
+    const toggleMemberStatus = async (member) => {
+        const status = member.status === 'inactive' ? 'active' : 'inactive';
+        try {
+            await apiRequest(`/members/${member.id}`, {
+                method: 'PATCH',
+                body: JSON.stringify({
+                    fullName: member.fullName, role: member.role, email: member.email || '', nis: member.nis || '',
+                    phone: member.phone || '', subject: member.subject || '', classId: member.classId || '', status,
+                }),
+            });
+            setNotice(status === 'active' ? 'Pengguna diaktifkan kembali.' : 'Pengguna dinonaktifkan.');
+            await Promise.all([loadCurrentPage(), loadDashboard()]);
+        } catch (error) { setNotice(error.message || 'Status pengguna belum berhasil diperbarui.'); }
+    };
+
+    const createMemberAccess = async (member) => {
+        try {
+            const result = await apiRequest(`/members/${member.id}/account`, { method: 'POST' });
+            setAccountSetupLink(result.setupLink);
+            setNotice('Tautan pengaturan kata sandi siap dibagikan.');
+            await loadCurrentPage();
+        } catch (error) { setNotice(error.message || 'Akun Firebase belum berhasil dibuat.'); }
+    };
+
+    const saveSchoolSettings = async (payload) => {
+        try {
+            const result = await apiRequest('/school', { method: 'PATCH', body: JSON.stringify(payload) });
+            setSchool((current) => ({ ...current, ...payload, ...result.school }));
+            setNotice('Pengaturan sekolah berhasil disimpan.');
+        } catch (error) { setNotice(error.message || 'Pengaturan sekolah belum berhasil disimpan.'); }
+    };
+
+    const downloadBackup = async () => {
+        try {
+            const backup = await apiRequest('/backup');
+            downloadJson(backup, `classify-backup-${new Date().toISOString().slice(0, 10)}.json`);
+            setNotice('Backup data berhasil diunduh.');
+        } catch (error) { setNotice(error.message || 'Backup belum berhasil dibuat.'); }
+    };
+
+    const restoreBackup = async (file) => {
+        try {
+            const backup = JSON.parse(await file.text());
+            const result = await apiRequest('/backup/restore', { method: 'POST', body: JSON.stringify(backup) });
+            setNotice(`${result.restored} catatan dipulihkan.`);
+            await Promise.all([loadCurrentPage(), loadDashboard()]);
+            return true;
+        } catch (error) { setNotice(error.message || 'File backup tidak dapat dipulihkan.'); return false; }
+    };
 
     if (user === undefined) return <div className="boot-screen"><span className="brand-mark"><GraduationCap size={22} /></span><span>Menyiapkan ruang kerja…</span></div>;
     if (!user) return <LoginScreen email={loginEmail} setEmail={setLoginEmail} password={loginPassword} setPassword={setLoginPassword} onSubmit={handleLogin} error={loginError} busy={loginBusy} darkMode={darkMode} onToggleTheme={() => setDarkMode((value) => !value)} />;
@@ -233,8 +325,8 @@ function App() {
                     <div className="topbar-actions">
                         <span className={`connection-pill ${connection}`}><span className="status-light" />{connection === 'emulator' ? 'Firebase lokal' : connection === 'connected' ? 'Terhubung' : connection === 'offline' ? 'Tidak terhubung' : 'Menyambungkan'}</span>
                         <button className="icon-button theme-button" aria-label={darkMode ? 'Aktifkan mode terang' : 'Aktifkan mode gelap'} onClick={() => setDarkMode((value) => !value)}>{darkMode ? <Sun size={18} /> : <Moon size={18} />}</button>
-                        <button className="icon-button notification-button" aria-label="Notifikasi" onClick={() => setNotice('Belum ada notifikasi baru.')}><Bell size={18} /><span className="notification-dot" /></button>
-                        <span className="avatar avatar-user topbar-avatar" aria-label="Alex Rahman">AR</span>
+                        <button className={`icon-button notification-button ${dashboard?.notificationCount ? 'has-notifications' : ''}`} aria-label={`Notifikasi${dashboard?.notificationCount ? `, ${dashboard.notificationCount} pengumuman` : ''}`} onClick={() => { setActivePage('events'); setNotice(dashboard?.notificationCount ? `${dashboard.notificationCount} pengumuman tersedia di kalender akademik.` : 'Belum ada pengumuman baru.'); }}><Bell size={18} />{dashboard?.notificationCount > 0 && <span className="notification-dot" />}</button>
+                        <span className="avatar avatar-user topbar-avatar" aria-label={user?.displayName || 'Admin sekolah'}>{initials(user?.displayName || user?.email || 'Admin')}</span>
                     </div>
                 </header>
 
@@ -246,7 +338,7 @@ function App() {
                         </div>
                         {activePage !== 'settings' && <div className="heading-actions">
                             <span className="date-chip"><CalendarDays size={16} />{formatDate()}</span>
-                            {['members', 'classes', 'attendance', 'payments', 'events'].includes(activePage) && <button className="button button-primary" onClick={() => openDialog(pageToDialog(activePage))}><Plus size={17} />{getAddLabel(activePage)}</button>}
+                            {['members', 'classes', 'attendance', 'payments'].includes(activePage) && <button className="button button-primary" onClick={() => openDialog(pageToDialog(activePage))}><Plus size={17} />{getAddLabel(activePage)}</button>}
                         </div>}
                     </div>
 
@@ -254,19 +346,21 @@ function App() {
                     {pageError && <div className="error-banner" role="alert"><span>{pageError}</span><button className="text-button" onClick={loadCurrentPage}>Coba lagi</button></div>}
 
                     {activePage === 'dashboard' && <DashboardView data={dashboard} loading={loading} onNavigate={setActivePage} onAdd={openDialog} />}
-                    {activePage === 'members' && <MembersView rows={pageData.members || []} classes={pageData.classes || []} loading={loading} query={searchQuery} setQuery={setSearchQuery} />}
-                    {activePage === 'classes' && <ClassesView rows={pageData.classes || []} loading={loading} />}
-                    {activePage === 'attendance' && <AttendanceView rows={pageData.attendance || []} classes={pageData.classes || []} loading={loading} onRecord={() => openDialog('attendance')} />}
-                    {activePage === 'payments' && <PaymentsView rows={pageData.payments || []} classes={pageData.classes || []} loading={loading} onAdd={() => openDialog('payment')} />}
-                    {activePage === 'events' && <EventsView rows={pageData.events || []} loading={loading} />}
-                    {activePage === 'reports' && <ReportsView members={pageData.reportMembers || []} attendance={pageData.reportAttendance || []} payments={pageData.reportPayments || []} summary={pageData.reportSummary} loading={loading} />}
+                    {activePage === 'members' && <MembersView rows={pageData.members || []} classes={pageData.classes || []} loading={loading} query={searchQuery} setQuery={setSearchQuery} onEdit={(record) => openDialog('member', record)} onToggleStatus={toggleMemberStatus} onCreateAccess={createMemberAccess} />}
+                    {activePage === 'classes' && <ClassManagementView rows={pageData.classes || []} students={pageData.students || []} loading={loading} onEdit={(record) => openDialog('class', record)} onManageStudents={() => { setSearchQuery(''); setActivePage('members'); }} />}
+                    {activePage === 'attendance' && <AttendanceView rows={pageData.attendance || []} students={pageData.students || []} classes={pageData.classes || []} loading={loading} onRecord={() => openDialog('attendance')} onEdit={(record) => openDialog('attendance', record)} />}
+                    {activePage === 'payments' && <PaymentsView rows={pageData.payments || []} classes={pageData.classes || []} loading={loading} onAdd={() => openDialog('payment')} onEdit={(record) => openDialog('payment', record)} />}
+                    {activePage === 'events' && <ManagementWorkspace variant="academic" data={pageData} loading={loading} school={school} onAdd={openDialog} onEdit={(type, record) => openDialog(type, record)} onSaveSchool={saveSchoolSettings} />}
+                    {activePage === 'admin' && <ManagementWorkspace variant="admin" data={pageData} loading={loading} school={school} onAdd={openDialog} onEdit={(type, record) => openDialog(type, record)} onSaveSchool={saveSchoolSettings} />}
+                    {activePage === 'reports' && <ReportsView members={pageData.reportMembers || []} attendance={pageData.reportAttendance || []} payments={pageData.reportPayments || []} grades={pageData.reportGrades || []} events={pageData.reportEvents || []} assignments={pageData.reportAssignments || []} auditLogs={pageData.reportAuditLogs || []} summary={pageData.reportSummary} school={school} loading={loading} onBackup={downloadBackup} onRestore={restoreBackup} />}
                     {activePage === 'settings' && <SettingsView user={user} darkMode={darkMode} onToggleTheme={() => setDarkMode((value) => !value)} connection={connection} onLogout={handleLogout} />}
 
                     <footer className="page-footer"><span>© 2026 Classify</span><span className="footer-links"><button onClick={() => setNotice('Panduan admin sekolah sedang disiapkan.')}>Panduan</button><button onClick={() => setNotice('Hubungi administrator sekolah untuk mendapatkan bantuan.')}>Bantuan</button><span className="footer-version">Versi prototipe</span></span></footer>
                 </div>
             </main>
 
-            {dialog && <RecordDialog type={dialog.type} students={pageData.students || []} classes={pageData.classes || []} onClose={() => setDialog(null)} onSubmit={handleSave} />}
+            {dialog && <RecordDialog type={dialog.type} record={dialog.record} initialValues={dialog.initialValues} students={pageData.students || []} classes={pageData.classes || dashboard?.classes || []} teachers={pageData.teachers || pageData.members?.filter((item) => item.role === 'teacher') || []} subjects={pageData.subjects || []} school={school} onClose={() => setDialog(null)} onSubmit={handleSave} />}
+            {accountSetupLink && <AccountSetupDialog link={accountSetupLink} onClose={() => setAccountSetupLink('')} />}
             {notice && <div className="toast" role="status"><span className="toast-check"><Check size={15} /></span>{notice}<button aria-label="Tutup pesan" onClick={() => setNotice('')}><X size={15} /></button></div>}
         </div>
     );
@@ -362,72 +456,71 @@ function ArrowUpRightIcon() { return <ArrowRight size={13} className="trend-arro
 
 function DataPanel({ children, className = '' }) { return <section className={`panel data-panel ${className}`}>{children}</section>; }
 
-function MembersView({ rows, classes, loading, query, setQuery }) {
+function MembersView({ rows, classes, loading, query, setQuery, onEdit, onToggleStatus, onCreateAccess }) {
     const [filter, setFilter] = useState('Semua');
-    const visibleRows = rows.filter((row) => filter === 'Semua' || row.role === (filter === 'Siswa' ? 'student' : 'teacher'));
+    const visibleRows = rows.filter((row) => filter === 'Semua'
+        || (filter === 'Siswa' && row.role === 'student' && row.status !== 'inactive')
+        || (filter === 'Guru' && row.role === 'teacher' && row.status !== 'inactive')
+        || (filter === 'Nonaktif' && row.status === 'inactive'));
     return <DataPanel>
-        <div className="data-toolbar"><div className="filter-tabs" role="tablist" aria-label="Filter peran warga sekolah">{['Semua', 'Siswa', 'Guru'].map((tab) => <button key={tab} role="tab" aria-selected={filter === tab} className={filter === tab ? 'selected' : ''} onClick={() => setFilter(tab)}>{tab}<small>{tab === 'Semua' ? rows.length : rows.filter((row) => row.role === (tab === 'Siswa' ? 'student' : 'teacher')).length}</small></button>)}</div><label className="search-field"><Search size={17} /><span className="sr-only">Cari warga sekolah</span><input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Cari nama atau nomor induk" /></label><button className="icon-button export-button" aria-label="Unduh daftar" onClick={() => downloadCsv(visibleRows, 'warga-sekolah.csv')}><Download size={17} /></button></div>
+        <div className="data-toolbar"><div className="filter-tabs" aria-label="Filter warga sekolah">{['Semua', 'Siswa', 'Guru', 'Nonaktif'].map((tab) => <button key={tab} type="button" aria-pressed={filter === tab} className={filter === tab ? 'selected' : ''} onClick={() => setFilter(tab)}>{tab}<small>{tab === 'Semua' ? rows.length : tab === 'Nonaktif' ? rows.filter((row) => row.status === 'inactive').length : rows.filter((row) => row.role === (tab === 'Siswa' ? 'student' : 'teacher') && row.status !== 'inactive').length}</small></button>)}</div><label className="search-field"><Search size={17} /><span className="sr-only">Cari warga sekolah</span><input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Cari nama atau nomor induk" /></label><button className="icon-button export-button" aria-label="Unduh daftar" onClick={() => downloadCsv(visibleRows, 'warga-sekolah.csv')}><Download size={17} /></button></div>
         <div className="table-wrap"><table><thead><tr><th>Nama</th><th>Peran</th><th>Kelas / bidang</th><th>Email</th><th>Status</th><th><span className="sr-only">Aksi</span></th></tr></thead><tbody>
-            {visibleRows.map((person, index) => <tr key={person.id}><td><span className="person-cell"><span className={`avatar person-tone-${index % 5}`}>{initials(person.fullName)}</span><span><strong>{person.fullName}</strong><small>{person.nis ? `NIS ${person.nis}` : person.subject || 'Warga sekolah'}</small></span></span></td><td><span className={`role-pill ${person.role}`}>{person.role === 'student' ? 'Siswa' : 'Guru'}</span></td><td>{person.classId ? classLabel(person.classId, classes) : person.subject || '—'}</td><td>{person.email || '—'}</td><td><span className="status-label"><i />Aktif</span></td><td><button className="row-more" aria-label={`Aksi untuk ${person.fullName}`}><MoreHorizontal size={18} /></button></td></tr>)}
+            {visibleRows.map((person, index) => <tr key={person.id}><td><span className="person-cell"><span className={`avatar person-tone-${index % 5}`}>{initials(person.fullName)}</span><span><strong>{person.fullName}</strong><small>{person.nis ? `NIS ${person.nis}` : person.subject || 'Warga sekolah'}</small></span></span></td><td><span className={`role-pill ${person.role}`}>{person.role === 'student' ? 'Siswa' : 'Guru'}</span></td><td>{person.classId ? classLabel(person.classId, classes) : person.subject || '—'}</td><td>{person.email || '—'}</td><td><span className={`status-label ${person.status === 'inactive' ? 'inactive' : ''}`}><i />{person.status === 'inactive' ? 'Nonaktif' : 'Aktif'}</span></td><td><div className="member-actions"><button className="row-more" aria-label={`Ubah data ${person.fullName}`} onClick={() => onEdit(person)}><Settings2 size={16} /></button>{!person.authUid && person.email && person.status !== 'inactive' && <button className="member-status-button member-access-button" onClick={() => onCreateAccess(person)}>Buat akses</button>}<button className="member-status-button" onClick={() => onToggleStatus(person)}>{person.status === 'inactive' ? 'Aktifkan' : 'Nonaktifkan'}</button></div></td></tr>)}
             {!visibleRows.length && <tr><td colSpan="6"><EmptyState message={loading ? 'Memuat data warga sekolah…' : 'Tidak ada warga sekolah yang cocok.'} /></td></tr>}
         </tbody></table></div>
-        <div className="table-footer"><span>Menampilkan <strong>{visibleRows.length}</strong> warga sekolah</span><span className="pagination"><button disabled aria-label="Halaman sebelumnya"><ChevronLeft size={16} /></button><span>1</span><button disabled aria-label="Halaman selanjutnya"><ChevronRight size={16} /></button></span></div>
+        <div className="table-footer"><span>Menampilkan <strong>{visibleRows.length}</strong> warga sekolah</span></div>
     </DataPanel>;
 }
 
-function ClassesView({ rows, loading }) {
-    return <div className="classes-view">
-        <div className="class-summary-row"><div><span className="class-summary-number">{rows.length}</span><span>kelas terdaftar</span></div><p>Setiap rombongan belajar punya ruang untuk bertumbuh.</p><span className="summary-flower">✳</span></div>
-        {rows.length ? <div className="class-grid">{rows.map((item, index) => <article className={`class-card class-card-${item.accent || ['lavender', 'mint', 'peach', 'blue'][index % 4]}`} key={item.id}>
-            <div className="class-card-top"><span className="class-card-icon"><BookOpen size={18} /></span><button aria-label={`Aksi kelas ${item.name}`}><MoreHorizontal size={18} /></button></div><span className="class-grade">{item.grade}</span><h2>{item.name}</h2><div className="class-card-divider" /><div className="class-card-info"><span><Users size={15} />{item.studentCount || 0} siswa</span><span><GraduationCap size={15} />{item.homeroomTeacher || 'Wali belum ditentukan'}</span></div>
-        </article>)}</div> : <DataPanel><EmptyState message={loading ? 'Memuat data kelas…' : 'Belum ada kelas yang ditambahkan.'} /></DataPanel>}
-    </div>;
-}
-
-function AttendanceView({ rows, classes, loading, onRecord }) {
+function AttendanceView({ rows, students, classes, loading, onRecord, onEdit }) {
     const today = new Date().toISOString().slice(0, 10);
     const todayRows = rows.filter((item) => item.date === today);
+    const activeStudentCount = students.filter((student) => student.status !== 'inactive').length;
+    const recordedStudentCount = new Set(todayRows.map((item) => item.studentId)).size;
     const counts = { hadir: 0, izin: 0, sakit: 0, alpa: 0 };
     todayRows.forEach((item) => { counts[item.status] = (counts[item.status] || 0) + 1; });
     return <div className="content-stack">
-        <div className="attendance-metrics"><div className="attendance-metric metric-mint"><span>Hadir</span><strong>{counts.hadir}</strong><small><Check size={14} />Siswa tercatat hadir</small></div><div className="attendance-metric metric-lilac"><span>Izin</span><strong>{counts.izin}</strong><small><ArrowDownLeft size={14} />Dengan keterangan</small></div><div className="attendance-metric metric-peach"><span>Sakit</span><strong>{counts.sakit}</strong><small><ArrowDownRight size={14} />Dengan keterangan</small></div><div className="attendance-metric metric-white"><span>Belum tercatat</span><strong>{Math.max(0, 6 - todayRows.length)}</strong><small><Clock3 size={14} />Perlu ditindaklanjuti</small></div></div>
+        <div className="attendance-metrics"><div className="attendance-metric metric-mint"><span>Hadir</span><strong>{counts.hadir}</strong><small><Check size={14} />Siswa tercatat hadir</small></div><div className="attendance-metric metric-lilac"><span>Izin</span><strong>{counts.izin}</strong><small><ArrowDownLeft size={14} />Dengan keterangan</small></div><div className="attendance-metric metric-peach"><span>Sakit</span><strong>{counts.sakit}</strong><small><ArrowDownRight size={14} />Dengan keterangan</small></div><div className="attendance-metric metric-white"><span>Belum tercatat</span><strong>{Math.max(0, activeStudentCount - recordedStudentCount)}</strong><small><Clock3 size={14} />Dari {activeStudentCount} siswa aktif</small></div></div>
         <DataPanel><div className="section-toolbar"><div><h2>Daftar kehadiran</h2><p>{formatDate(new Date(), { weekday: 'long', day: 'numeric', month: 'long' })}</p></div><button className="button button-soft" onClick={onRecord}><Plus size={16} />Catat kehadiran</button></div>
-            <div className="table-wrap"><table><thead><tr><th>Nama siswa</th><th>Kelas</th><th>Tanggal</th><th>Status</th><th><span className="sr-only">Aksi</span></th></tr></thead><tbody>{todayRows.map((item, index) => <tr key={item.id}><td><span className="person-cell"><span className={`avatar person-tone-${index % 5}`}>{initials(item.studentName)}</span><strong>{item.studentName}</strong></span></td><td>{classLabel(item.classId, classes)}</td><td>{formatDate(new Date(`${item.date}T12:00:00`), { day: 'numeric', month: 'long' })}</td><td><span className={`attendance-status ${item.status}`}>{attendanceLabel(item.status)}</span></td><td><button className="row-more" aria-label={`Ubah kehadiran ${item.studentName}`} onClick={onRecord}><MoreHorizontal size={18} /></button></td></tr>)}{!todayRows.length && <tr><td colSpan="5"><EmptyState message={loading ? 'Memuat kehadiran…' : 'Belum ada catatan untuk hari ini.'} /></td></tr>}</tbody></table></div>
+            <div className="table-wrap"><table><thead><tr><th>Nama siswa</th><th>Kelas</th><th>Tanggal</th><th>Status</th><th><span className="sr-only">Aksi</span></th></tr></thead><tbody>{todayRows.map((item, index) => <tr key={item.id}><td><span className="person-cell"><span className={`avatar person-tone-${index % 5}`}>{initials(item.studentName)}</span><strong>{item.studentName}</strong></span></td><td>{classLabel(item.classId, classes)}</td><td>{formatDate(new Date(`${item.date}T12:00:00`), { day: 'numeric', month: 'long' })}</td><td><span className={`attendance-status ${item.status}`}>{attendanceLabel(item.status)}</span></td><td><button className="row-more" aria-label={`Ubah kehadiran ${item.studentName}`} onClick={() => onEdit(item)}><Settings2 size={16} /></button></td></tr>)}{!todayRows.length && <tr><td colSpan="5"><EmptyState message={loading ? 'Memuat kehadiran…' : 'Belum ada catatan untuk hari ini.'} /></td></tr>}</tbody></table></div>
             <div className="table-footer"><span>Catatan tersimpan di data sekolah.</span><span className="live-mini"><i />Terbaru</span></div>
         </DataPanel>
     </div>;
 }
 
-function PaymentsView({ rows, classes, loading, onAdd }) {
+function PaymentsView({ rows, classes, loading, onAdd, onEdit }) {
     const [filter, setFilter] = useState('semua');
     const filteredRows = rows.filter((item) => filter === 'semua' || item.status === filter);
     const paidTotal = rows.filter((item) => item.status === 'lunas').reduce((sum, item) => sum + (item.amount || 0), 0);
     const pendingCount = rows.filter((item) => item.status !== 'lunas').length;
     return <div className="content-stack">
         <div className="finance-summary"><div className="finance-summary-copy"><span>PEMBAYARAN TERCATAT</span><strong>{formatCurrency(paidTotal)}</strong><small>Dari {rows.length} transaksi terbaru</small></div><div className="finance-separator" /><div className="finance-pending"><span className="pending-icon"><Clock3 size={18} /></span><span><strong>{pendingCount}</strong><small>Transaksi menunggu</small></span><button className="button button-on-dark" onClick={onAdd}><Plus size={16} />Catat pembayaran</button></div><div className="finance-deco" aria-hidden="true"><span /><span /><span /></div></div>
-        <DataPanel><div className="section-toolbar"><div><h2>Transaksi terbaru</h2><p>Pembayaran iuran dan kegiatan sekolah.</p></div><label className="sr-only" htmlFor="payment-filter">Filter transaksi</label><select id="payment-filter" className="filter-button" value={filter} onChange={(event) => setFilter(event.target.value)}><option value="semua">Semua transaksi</option><option value="lunas">Lunas</option><option value="menunggu">Menunggu</option></select></div><p className="table-scroll-cue"><ArrowRight size={13} aria-hidden="true" />Geser tabel untuk melihat kolom lainnya</p><div className="table-wrap"><table><thead><tr><th>Siswa</th><th>Kelas</th><th>Catatan</th><th>Tanggal</th><th>Jumlah</th><th>Status</th></tr></thead><tbody>{filteredRows.map((item, index) => <tr key={item.id}><td><span className="person-cell"><span className={`avatar person-tone-${index % 5}`}>{initials(item.studentName)}</span><strong>{item.studentName}</strong></span></td><td>{classLabel(item.classId, classes)}</td><td>{item.note || 'Pembayaran sekolah'}</td><td>{item.createdAt?.seconds ? formatDate(new Date(item.createdAt.seconds * 1000), { day: 'numeric', month: 'short', year: 'numeric' }) : item.createdAt?._seconds ? formatDate(new Date(item.createdAt._seconds * 1000), { day: 'numeric', month: 'short', year: 'numeric' }) : '—'}</td><td><strong>{formatCurrency(item.amount)}</strong></td><td><span className={`payment-status ${item.status === 'lunas' ? 'paid' : 'pending'}`}><span />{item.status === 'lunas' ? 'Lunas' : 'Menunggu'}</span></td></tr>)}{!filteredRows.length && <tr><td colSpan="6"><EmptyState message={loading ? 'Memuat transaksi…' : 'Belum ada transaksi pada filter ini.'} /></td></tr>}</tbody></table></div></DataPanel>
+        <DataPanel><div className="section-toolbar"><div><h2>Riwayat transaksi</h2><p>Pembayaran iuran dan kegiatan sekolah.</p></div><label className="sr-only" htmlFor="payment-filter">Filter transaksi</label><select id="payment-filter" className="filter-button" value={filter} onChange={(event) => setFilter(event.target.value)}><option value="semua">Semua transaksi</option><option value="lunas">Lunas</option><option value="menunggu">Menunggu</option></select></div><p className="table-scroll-cue"><ArrowRight size={13} aria-hidden="true" />Geser tabel untuk melihat kolom lainnya</p><div className="table-wrap"><table><thead><tr><th>Siswa</th><th>Kelas</th><th>Catatan</th><th>Tanggal</th><th>Jumlah</th><th>Status</th><th><span className="sr-only">Aksi</span></th></tr></thead><tbody>{filteredRows.map((item, index) => <tr key={item.id}><td><span className="person-cell"><span className={`avatar person-tone-${index % 5}`}>{initials(item.studentName)}</span><strong>{item.studentName}</strong></span></td><td>{classLabel(item.classId, classes)}</td><td>{item.note || 'Pembayaran sekolah'}</td><td>{item.createdAt?.seconds ? formatDate(new Date(item.createdAt.seconds * 1000), { day: 'numeric', month: 'short', year: 'numeric' }) : item.createdAt?._seconds ? formatDate(new Date(item.createdAt._seconds * 1000), { day: 'numeric', month: 'short', year: 'numeric' }) : '—'}</td><td><strong>{formatCurrency(item.amount)}</strong></td><td><span className={`payment-status ${item.status === 'lunas' ? 'paid' : 'pending'}`}><span />{item.status === 'lunas' ? 'Lunas' : 'Menunggu'}</span></td><td><button className="row-more" aria-label={`Ubah pembayaran ${item.studentName}`} onClick={() => onEdit(item)}><Settings2 size={16} /></button></td></tr>)}{!filteredRows.length && <tr><td colSpan="7"><EmptyState message={loading ? 'Memuat transaksi…' : 'Belum ada transaksi pada filter ini.'} /></td></tr>}</tbody></table></div></DataPanel>
     </div>;
 }
 
-function EventsView({ rows, loading }) {
-    const sorted = [...rows].sort((a, b) => getEventDate(a.startsAt) - getEventDate(b.startsAt));
-    return <div className="events-layout"><DataPanel className="event-list-panel"><div className="section-toolbar"><div><h2>Jadwal mendatang</h2><p>Catatan agenda sekolah bersama.</p></div><span className="event-count">{rows.length} agenda</span></div>{sorted.length ? <div className="event-list">{sorted.map((item, index) => <article className="event-row" key={item.id}><div className={`agenda-date date-tone-${index % 4}`}><strong>{getEventDate(item.startsAt).getDate()}</strong><span>{new Intl.DateTimeFormat('id-ID', { month: 'short' }).format(getEventDate(item.startsAt))}</span></div><div className="event-row-copy"><span>{item.type || 'Agenda sekolah'}</span><h3>{item.title}</h3><p><Clock3 size={14} />{getEventDate(item.startsAt).toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' })} · {item.location || 'Lokasi belum ditentukan'}</p></div><button className="row-more" aria-label={`Aksi agenda ${item.title}`}><MoreHorizontal size={18} /></button></article>)}</div> : <EmptyState message={loading ? 'Memuat agenda…' : 'Belum ada agenda yang ditambahkan.'} />}</DataPanel><aside className="event-note"><CalendarDays size={20} /><h2>Semua orang satu jadwal.</h2><p>Agenda yang dicatat di portal admin akan menjadi satu sumber informasi untuk guru dan siswa.</p><span className="event-note-bottom">Terhubung ke kalender sekolah <Check size={15} /></span></aside></div>;
-}
-
-function ReportsView({ members, attendance, payments, summary, loading }) {
-    const students = members.filter((member) => member.role === 'student').length;
+function ReportsView({ members, attendance, payments, grades, events, assignments, auditLogs, summary, school, loading, onBackup, onRestore }) {
+    const students = members.filter((member) => member.role === 'student' && member.status !== 'inactive').length;
+    const activeStudentIds = new Set(members.filter((member) => member.role === 'student' && member.status !== 'inactive').map((member) => member.id));
     const today = new Date().toISOString().slice(0, 10);
     const todayRecords = attendance.filter((item) => item.date === today);
-    const present = todayRecords.filter((item) => item.status === 'hadir').length;
+    const present = todayRecords.filter((item) => item.status === 'hadir' && activeStudentIds.has(item.studentId)).length;
     const paid = payments.filter((item) => item.status === 'lunas').reduce((sum, item) => sum + (Number(item.amount) || 0), 0);
+    const gradePercentages = grades.filter((item) => Number(item.maxScore) > 0).map((item) => (Number(item.score) / Number(item.maxScore)) * 100);
+    const averageGrade = gradePercentages.length ? Math.round(gradePercentages.reduce((sum, item) => sum + item, 0) / gradePercentages.length) : null;
+    const activityRows = [...events, ...assignments.map((item) => ({ ...item, startsAt: item.dueAt, type: item.type === 'ujian' ? 'Ujian' : 'Tugas' }))];
     return <div className="reports-layout">
-        <section className="reports-intro"><span className="reports-intro-icon"><Download size={19} /></span><div><h2>Angka yang membantu melihat lebih jelas.</h2><p>Ringkasan ini dibuat dari data sekolah yang tercatat hari ini.</p></div><span className="reports-period">Semester ganjil · 2026/2027</span></section>
+        <section className="reports-intro"><span className="reports-intro-icon"><Download size={19} /></span><div><h2>Angka yang membantu melihat lebih jelas.</h2><p>Ringkasan ini dibuat dari data sekolah yang tercatat hari ini.</p></div><span className="reports-period">Semester {school?.semester || 'Ganjil'} · {school?.academicYear || schoolYear()}</span></section>
         <div className="report-cards">
             <DataPanel className="report-card"><div className="report-card-top"><span className="report-icon report-icon-mint"><Check size={17} /></span><span className="report-category">KEHADIRAN</span></div><strong>{loading ? '—' : `${students ? Math.round((present / students) * 100) : 0}%`}</strong><h2>Kehadiran hari ini</h2><p>{present} dari {students} siswa tercatat hadir.</p><button className="report-download" onClick={() => downloadCsv(attendance, 'laporan-kehadiran.csv', ['date', 'studentName', 'classId', 'status'])}><Download size={14} />Unduh CSV<ArrowRight size={14} /></button></DataPanel>
-            <DataPanel className="report-card"><div className="report-card-top"><span className="report-icon report-icon-lilac"><Wallet size={17} /></span><span className="report-category">UANG KAS</span></div><strong>{loading ? '—' : formatCurrency(paid)}</strong><h2>Pembayaran lunas</h2><p>{payments.filter((item) => item.status === 'lunas').length} transaksi dari {payments.length} catatan terakhir.</p><button className="report-download" onClick={() => downloadCsv(payments, 'laporan-pembayaran.csv', ['studentName', 'classId', 'note', 'amount', 'status'])}><Download size={14} />Unduh CSV<ArrowRight size={14} /></button></DataPanel>
+            <DataPanel className="report-card"><div className="report-card-top"><span className="report-icon report-icon-lilac"><Wallet size={17} /></span><span className="report-category">UANG KAS</span></div><strong>{loading ? '—' : formatCurrency(paid)}</strong><h2>Pembayaran lunas</h2><p>{payments.filter((item) => item.status === 'lunas').length} transaksi lunas dari {payments.length} transaksi tercatat.</p><button className="report-download" onClick={() => downloadCsv(payments, 'laporan-pembayaran.csv', ['studentName', 'classId', 'note', 'amount', 'status'])}><Download size={14} />Unduh CSV<ArrowRight size={14} /></button></DataPanel>
             <DataPanel className="report-card"><div className="report-card-top"><span className="report-icon report-icon-peach"><Users size={17} /></span><span className="report-category">PENGGUNA</span></div><strong>{loading ? '—' : summary?.totals?.users ?? 0}</strong><h2>Warga sekolah aktif</h2><p>{summary?.totals?.students ?? 0} siswa dan {summary?.totals?.teachers ?? 0} guru.</p><button className="report-download" onClick={() => downloadCsv(members, 'laporan-pengguna.csv')}><Download size={14} />Unduh CSV<ArrowRight size={14} /></button></DataPanel>
+            <DataPanel className="report-card"><div className="report-card-top"><span className="report-icon report-icon-mint"><BookOpen size={17} /></span><span className="report-category">AKADEMIK</span></div><strong>{loading || averageGrade === null ? '—' : `${averageGrade}%`}</strong><h2>Rata-rata nilai</h2><p>{grades.length} catatan nilai siswa.</p><button className="report-download" onClick={() => downloadCsv(grades, 'laporan-nilai.csv', ['studentName', 'className', 'subjectName', 'assessmentName', 'score', 'maxScore', 'semester', 'academicYear'])}><Download size={14} />Unduh CSV<ArrowRight size={14} /></button></DataPanel>
+            <DataPanel className="report-card"><div className="report-card-top"><span className="report-icon report-icon-lilac"><CalendarDays size={17} /></span><span className="report-category">AKTIVITAS</span></div><strong>{loading ? '—' : activityRows.length}</strong><h2>Agenda & penilaian</h2><p>{assignments.filter((item) => item.type === 'ujian').length} ujian · {events.length} kegiatan kalender.</p><button className="report-download" onClick={() => downloadCsv(activityRows, 'laporan-aktivitas.csv', ['title', 'type', 'startsAt', 'className', 'location'])}><Download size={14} />Unduh CSV<ArrowRight size={14} /></button></DataPanel>
         </div>
-            <DataPanel className="report-footnote"><ShieldCheck size={17} /><span>Laporan ini berisi data sintetis untuk demonstrasi, bukan data sekolah nyata.</span></DataPanel>
+        <AuditLogPanel rows={auditLogs} loading={loading} />
+        <BackupPanel onBackup={onBackup} onRestore={onRestore} />
+        <DataPanel className="report-footnote"><ShieldCheck size={17} /><span>Laporan ini berisi data sintetis untuk demonstrasi, bukan data sekolah nyata.</span></DataPanel>
     </div>;
 }
 
@@ -435,26 +528,139 @@ function SettingsView({ user, darkMode, onToggleTheme, connection, onLogout }) {
     return <div className="settings-layout"><DataPanel className="settings-panel"><div className="section-toolbar"><div><h2>Preferensi tampilan</h2><p>Sesuaikan ruang kerja agar nyaman digunakan.</p></div></div><div className="setting-row"><span className="setting-icon"><Moon size={18} /></span><span className="setting-copy"><strong>Tampilan gelap</strong><small>Kurangi cahaya layar saat suasana lebih redup.</small></span><button className={`switch ${darkMode ? 'on' : ''}`} role="switch" aria-checked={darkMode} aria-label="Tampilan gelap" onClick={onToggleTheme}><span /></button></div><div className="setting-row"><span className="setting-icon connection-setting"><ShieldCheck size={18} /></span><span className="setting-copy"><strong>Koneksi data</strong><small>{connection === 'emulator' ? 'Firebase Emulator lokal — data hanya di perangkat ini.' : connection === 'connected' ? 'Firebase terhubung.' : 'Belum tersambung ke server lokal.'}</small></span><span className={`connection-pill ${connection}`}><span className="status-light" />{connection === 'emulator' ? 'Lokal' : connection === 'connected' ? 'Terhubung' : 'Offline'}</span></div><div className="setting-row"><span className="setting-icon"><ShieldCheck size={18} /></span><span className="setting-copy"><strong>Perlindungan data</strong><small>Akses API admin diverifikasi dengan Firebase Authentication.</small></span><span className="setting-verified"><Check size={14} />Aktif</span></div><div className="settings-footnote">Akun demo dan semua data yang tampil merupakan data sintetis untuk keperluan prototipe.</div></DataPanel><DataPanel className="account-settings"><span className="avatar avatar-large avatar-user">{initials(user?.displayName || user?.email || 'Admin Demo')}</span><h2>{user?.displayName || 'Admin Demo'}</h2><p>{user?.email || ''}</p><span className="role-pill admin">Administrator sekolah</span><button className="button button-soft logout-button" onClick={onLogout}><LogOut size={16} />Keluar dari akun demo</button></DataPanel></div>;
 }
 
-function RecordDialog({ type, students, classes, onClose, onSubmit }) {
+function AccountSetupDialog({ link, onClose }) {
+    const dialogRef = useRef(null);
+    const linkRef = useRef(null);
+    const [copyMessage, setCopyMessage] = useState('');
+    useEffect(() => {
+        if (!dialogRef.current?.open) dialogRef.current?.showModal();
+    }, []);
+    const copyLink = async () => {
+        try {
+            await navigator.clipboard.writeText(link);
+            setCopyMessage('Tautan berhasil disalin.');
+        } catch {
+            linkRef.current?.select();
+            setCopyMessage('Tautan dipilih. Tekan Ctrl+C atau ⌘C untuk menyalin.');
+        }
+    };
+    return <dialog className="dialog account-setup-dialog" ref={dialogRef} aria-labelledby="account-setup-title" onCancel={(event) => { event.preventDefault(); onClose(); }} onClick={(event) => { if (event.target === dialogRef.current) onClose(); }}>
+        <div className="dialog-heading"><div><span className="dialog-icon"><ShieldCheck size={19} /></span><h2 id="account-setup-title">Akun siap diaktifkan</h2><p>Bagikan tautan ini agar pengguna dapat mengatur kata sandi.</p></div><button className="icon-button" type="button" aria-label="Tutup" onClick={onClose}><X size={18} /></button></div>
+        <div className="account-setup-body"><label htmlFor="account-setup-link">Tautan pengaturan kata sandi</label><div className="account-setup-link-row"><input id="account-setup-link" ref={linkRef} value={link} readOnly onFocus={(event) => event.currentTarget.select()} /><button className="button button-primary" type="button" onClick={copyLink}><ClipboardList size={15} />Salin tautan</button></div>
+            {copyMessage && <p className="account-copy-message" role="status">{copyMessage}</p>}
+            <a href={link} target="_blank" rel="noreferrer">Buka tautan di tab baru <ArrowRight size={14} /></a>
+            <div className="dialog-actions"><button className="button button-quiet" type="button" onClick={onClose}>Selesai</button></div>
+        </div>
+    </dialog>;
+}
+
+function AuditLogPanel({ rows, loading }) {
+    return <DataPanel className="audit-panel">
+        <div className="section-toolbar"><div><h2>Riwayat aktivitas admin</h2><p>Perubahan penting yang tercatat di sekolah, terbaru hingga 100 aktivitas.</p></div><ShieldCheck size={18} /></div>
+        <div className="table-wrap" role="region" aria-label="Riwayat aktivitas admin" tabIndex={0}><table><caption className="sr-only">Riwayat aktivitas admin</caption><thead><tr><th scope="col">Waktu</th><th scope="col">Aktivitas</th><th scope="col">Data</th><th scope="col">Admin</th></tr></thead><tbody>
+            {rows.map((row) => <tr key={row.id}><td>{formatAuditTime(row.createdAt)}</td><td>{auditActionLabel(row.action)}</td><td>{row.detail?.fullName || row.detail?.name || row.detail?.title || `${auditEntityLabel(row.entity)} · ${row.entityId}`}</td><td>{row.actorEmail || 'Administrator'}</td></tr>)}
+            {!rows.length && <tr><td colSpan="4"><EmptyState message={loading ? 'Memuat riwayat…' : 'Belum ada aktivitas yang tercatat.'} /></td></tr>}
+        </tbody></table></div>
+        <div className="resource-footer"><span>{rows.length} aktivitas terbaru</span><span><Check size={14} />Tersimpan di data sekolah</span></div>
+    </DataPanel>;
+}
+
+function RecordDialog({ type, record, initialValues = {}, students, classes, teachers, subjects, school, onClose, onSubmit }) {
     const ref = useRef(null);
+    const [role, setRole] = useState(record?.role || initialValues.role || 'student');
     useEffect(() => {
         if (!ref.current?.open) ref.current?.showModal();
     }, []);
+    const value = (field, fallback = '') => record?.[field] ?? initialValues[field] ?? fallback;
+    const currentAcademicYear = school?.academicYear || schoolYear();
+    const currentSemester = school?.semester || 'Ganjil';
+    const activeStudents = students.filter((student) => student.status !== 'inactive');
+    const activeTeachers = teachers.filter((teacher) => teacher.status !== 'inactive');
+    const homeroomTeacherId = value('homeroomTeacherId') || activeTeachers.find((teacher) => teacher.fullName === record?.homeroomTeacher)?.id || '';
     const content = {
-        member: { title: 'Tambah warga sekolah', subtitle: 'Isi informasi dasar untuk akun baru.', action: 'Simpan data' },
-        class: { title: 'Tambah kelas', subtitle: 'Buat rombongan belajar baru.', action: 'Simpan kelas' },
+        member: { title: record ? 'Ubah data warga' : 'Tambah warga sekolah', subtitle: 'Kelola profil siswa atau guru.', action: 'Simpan data' },
+        class: { title: record ? 'Ubah kelas' : 'Tambah kelas', subtitle: 'Atur tingkat, tahun ajaran, dan wali kelas.', action: 'Simpan kelas' },
         attendance: { title: 'Catat kehadiran', subtitle: 'Simpan status siswa untuk hari ini.', action: 'Simpan kehadiran' },
         payment: { title: 'Catat pembayaran', subtitle: 'Tambahkan transaksi ke catatan keuangan.', action: 'Simpan pembayaran' },
-        event: { title: 'Tambah agenda', subtitle: 'Bagikan jadwal kegiatan sekolah.', action: 'Simpan agenda' },
+        event: { title: record ? 'Ubah agenda' : 'Tambah agenda', subtitle: 'Bagikan kegiatan dan informasi sekolah.', action: 'Simpan agenda' },
+        subjects: { title: record ? 'Ubah mata pelajaran' : 'Tambah mata pelajaran', subtitle: 'Tentukan guru pengampu dan periode belajar.', action: 'Simpan mapel' },
+        schedules: { title: record ? 'Ubah jadwal pelajaran' : 'Tambah jadwal pelajaran', subtitle: 'Pilih mapel, guru, kelas, dan waktu belajar.', action: 'Simpan jadwal' },
+        assignments: { title: record ? 'Ubah tugas atau ujian' : 'Tambah tugas atau ujian', subtitle: 'Catat kelas tujuan dan tenggat penilaian.', action: 'Simpan akademik' },
+        grades: { title: record ? 'Ubah nilai' : 'Catat nilai', subtitle: 'Simpan nilai siswa untuk satu penilaian.', action: 'Simpan nilai' },
+        uniforms: { title: record ? 'Ubah jadwal seragam' : 'Tambah jadwal seragam', subtitle: 'Bagikan pakaian yang digunakan setiap hari.', action: 'Simpan seragam' },
+        duties: { title: record ? 'Ubah jadwal piket' : 'Tambah jadwal piket', subtitle: 'Tentukan kelas, hari, dan daftar petugas.', action: 'Simpan jadwal' },
     }[type];
-    return <dialog className="dialog" ref={ref} onCancel={(event) => { event.preventDefault(); onClose(); }} onClick={(event) => { if (event.target === ref.current) onClose(); }}>
-        <div className="dialog-heading"><div><span className="dialog-icon"><Plus size={19} /></span><h2>{content.title}</h2><p>{content.subtitle}</p></div><button className="icon-button" aria-label="Tutup" onClick={onClose}><X size={18} /></button></div>
+    if (!content) return null;
+    const subjectOptions = subjects.filter((subject) => subject.status !== 'inactive');
+    return <dialog className="dialog" ref={ref} aria-labelledby="record-dialog-title" onCancel={(event) => { event.preventDefault(); onClose(); }} onClick={(event) => { if (event.target === ref.current) onClose(); }}>
+        <div className="dialog-heading"><div><span className="dialog-icon"><Plus size={19} /></span><h2 id="record-dialog-title">{content.title}</h2><p>{content.subtitle}</p></div><button className="icon-button" type="button" aria-label="Tutup" onClick={onClose}><X size={18} /></button></div>
         <form className="dialog-form" onSubmit={onSubmit}>
-            {type === 'member' && <><label>Nama lengkap<input name="fullName" placeholder="Contoh: Dinda Maharani" required autoFocus /></label><label>Peran<select name="role" required><option value="student">Siswa</option><option value="teacher">Guru</option></select></label><label>Email (opsional)<input type="email" name="email" placeholder="nama@sekolah.sch.id" /></label><label>Kelas<select name="classId"><option value="">Belum ditentukan</option>{classes.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}</select></label></>}
-            {type === 'class' && <><label>Nama kelas<input name="name" placeholder="Contoh: XI-C" required autoFocus /></label><label>Tingkat<select name="grade"><option>Kelas X</option><option>Kelas XI</option><option>Kelas XII</option></select></label><label>Wali kelas<input name="homeroomTeacher" placeholder="Nama guru" /></label></>}
-            {type === 'attendance' && <><label>Nama siswa<select name="studentId" required autoFocus><option value="">Pilih siswa</option>{students.map((item) => <option key={item.id} value={item.id}>{item.fullName} · {classLabel(item.classId, classes)}</option>)}</select></label><label>Status kehadiran<select name="status" required><option value="hadir">Hadir</option><option value="izin">Izin</option><option value="sakit">Sakit</option><option value="alpa">Tanpa keterangan</option></select></label><p className="form-hint">Tanggal dicatat sebagai hari ini.</p></>}
-            {type === 'payment' && <><label>Nama siswa<select name="studentId" required autoFocus><option value="">Pilih siswa</option>{students.map((item) => <option key={item.id} value={item.id}>{item.fullName}</option>)}</select></label><label>Jumlah pembayaran<input name="amount" type="number" min="1" step="1000" placeholder="150000" required /></label><label>Catatan<input name="note" placeholder="Iuran kelas bulan ini" /></label></>}
-            {type === 'event' && <><label>Nama agenda<input name="title" placeholder="Contoh: Pertemuan wali murid" required autoFocus /></label><label>Jenis kegiatan<select name="type"><option>Kegiatan sekolah</option><option>Akademik</option><option>Rapat</option><option>Ekstrakurikuler</option></select></label><div className="form-split"><label>Tanggal & waktu<input name="startsAt" type="datetime-local" required /></label><label>Lokasi<input name="location" placeholder="Aula sekolah" /></label></div></>}
+            {type === 'member' && <>
+                <label>Nama lengkap<input name="fullName" defaultValue={value('fullName')} placeholder="Contoh: Dinda Maharani" required autoFocus /></label>
+                <label>Peran<select name="role" value={role} required onChange={(event) => setRole(event.target.value)}><option value="student">Siswa</option><option value="teacher">Guru</option></select></label>
+                <label>Email<input type="email" name="email" defaultValue={value('email')} autoComplete="email" placeholder="nama@sekolah.sch.id" required={!record || Boolean(record.authUid)} /></label>
+                <label>Nomor telepon<input type="tel" name="phone" defaultValue={value('phone')} autoComplete="tel" placeholder="08…" /></label>
+                {role === 'student' ? <><label>NIS<input name="nis" defaultValue={value('nis')} placeholder="Nomor induk siswa" /></label><label>Kelas<select name="classId" defaultValue={value('classId')}><option value="">Belum ditentukan</option>{classes.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}</select></label></> : <label>Mata pelajaran yang diampu<input name="subject" defaultValue={value('subject')} placeholder="Contoh: Matematika" /></label>}
+            </>}
+            {type === 'class' && <>
+                <label>Nama kelas<input name="name" defaultValue={value('name')} placeholder="Contoh: XI-C" required autoFocus /></label>
+                <label>Tingkat<select name="grade" defaultValue={value('grade', 'Kelas X')}><option>Kelas X</option><option>Kelas XI</option><option>Kelas XII</option></select></label>
+                <label>Tahun ajaran<input name="academicYear" defaultValue={value('academicYear', currentAcademicYear)} placeholder="2026/2027" required /></label>
+                <label>Wali kelas<select name="homeroomTeacherId" defaultValue={homeroomTeacherId}><option value="">Belum ditentukan</option>{activeTeachers.map((item) => <option key={item.id} value={item.id}>{item.fullName}</option>)}</select></label>
+            </>}
+            {type === 'attendance' && <><label>Nama siswa<select name="studentId" defaultValue={value('studentId')} required autoFocus><option value="">Pilih siswa</option>{activeStudents.map((item) => <option key={item.id} value={item.id}>{item.fullName} · {classLabel(item.classId, classes)}</option>)}</select></label><label>Status kehadiran<select name="status" defaultValue={value('status', 'hadir')} required><option value="hadir">Hadir</option><option value="izin">Izin</option><option value="sakit">Sakit</option><option value="alpa">Tanpa keterangan</option></select></label><p className="form-hint">{record ? `Tanggal: ${formatDate(new Date(`${record.date}T12:00:00`))}` : 'Tanggal dicatat sebagai hari ini.'}</p></>}
+            {type === 'payment' && <><label>Nama siswa<select name="studentId" defaultValue={value('studentId')} required autoFocus><option value="">Pilih siswa</option>{activeStudents.map((item) => <option key={item.id} value={item.id}>{item.fullName} · {classLabel(item.classId, classes)}</option>)}</select></label><label>Jumlah pembayaran<input name="amount" type="number" min="1" step="1000" defaultValue={value('amount')} placeholder="150000" required /></label><label>Catatan<input name="note" defaultValue={value('note')} placeholder="Iuran kelas bulan ini" /></label><label>Status pembayaran<select name="status" defaultValue={value('status', 'lunas')}><option value="lunas">Lunas</option><option value="menunggu">Menunggu</option></select></label></>}
+            {type === 'event' && <>
+                <label>Nama agenda<input name="title" defaultValue={value('title')} placeholder="Contoh: Pertemuan wali murid" required autoFocus /></label>
+                <label>Jenis kegiatan<select name="type" defaultValue={value('type', 'Kegiatan sekolah')}><option>Kegiatan sekolah</option><option>Rapat</option><option>Akademik</option><option>Tugas</option><option>Ujian</option><option>Ekstrakurikuler</option><option>Libur</option><option>Pengumuman</option></select></label>
+                <div className="form-split"><label>Tanggal & waktu<input name="startsAt" type="datetime-local" defaultValue={datetimeLocalValue(value('startsAt'))} required /></label><label>Lokasi<input name="location" defaultValue={value('location')} placeholder="Aula sekolah" /></label></div>
+                <label>Kelas terkait<select name="classId" defaultValue={value('classId')}><option value="">Semua kelas</option>{classes.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}</select></label>
+                <label>Deskripsi<textarea name="description" defaultValue={value('description')} rows="3" placeholder="Informasi tambahan untuk siswa dan guru" /></label>
+            </>}
+            {type === 'subjects' && <>
+                <label>Nama mata pelajaran<input name="name" defaultValue={value('name')} placeholder="Contoh: Matematika" required autoFocus /></label>
+                <div className="form-split"><label>Kode mapel<input name="code" defaultValue={value('code')} placeholder="MAT-XI" /></label><label>Tingkat<select name="grade" defaultValue={value('grade', 'Semua tingkat')}><option>Semua tingkat</option><option>Kelas X</option><option>Kelas XI</option><option>Kelas XII</option></select></label></div>
+                <label>Guru pengampu<select name="teacherId" defaultValue={value('teacherId')}><option value="">Belum ditentukan</option>{activeTeachers.map((teacher) => <option key={teacher.id} value={teacher.id}>{teacher.fullName}</option>)}</select></label>
+                <div className="form-split"><label>Semester<select name="semester" defaultValue={value('semester', currentSemester)}><option>Ganjil</option><option>Genap</option></select></label><label>Tahun ajaran<input name="academicYear" defaultValue={value('academicYear', currentAcademicYear)} required /></label></div>
+            </>}
+            {type === 'schedules' && <>
+                <label>Mata pelajaran<select name="subjectId" defaultValue={value('subjectId')} required autoFocus><option value="">Pilih mapel</option>{subjectOptions.map((subject) => <option key={subject.id} value={subject.id}>{subject.name}</option>)}</select></label>
+                <label>Kelas<select name="classId" defaultValue={value('classId')} required><option value="">Pilih kelas</option>{classes.filter((item) => item.status !== 'inactive').map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}</select></label>
+                <label>Guru<select name="teacherId" defaultValue={value('teacherId')} required><option value="">Pilih guru</option>{activeTeachers.map((teacher) => <option key={teacher.id} value={teacher.id}>{teacher.fullName}</option>)}</select></label>
+                <div className="form-split"><label>Hari<select name="dayOfWeek" defaultValue={value('dayOfWeek', 'Senin')}>{['Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu'].map((day) => <option key={day}>{day}</option>)}</select></label><label>Lokasi<input name="location" defaultValue={value('location')} placeholder="Ruang kelas" /></label></div>
+                <div className="form-split"><label>Mulai<input name="startTime" type="time" defaultValue={value('startTime', '07:00')} required /></label><label>Selesai<input name="endTime" type="time" defaultValue={value('endTime', '08:00')} required /></label></div>
+                <div className="form-split"><label>Semester<select name="semester" defaultValue={value('semester', currentSemester)}><option>Ganjil</option><option>Genap</option></select></label><label>Tahun ajaran<input name="academicYear" defaultValue={value('academicYear', currentAcademicYear)} required /></label></div>
+            </>}
+            {type === 'assignments' && <>
+                <label>Nama tugas atau ujian<input name="title" defaultValue={value('title')} placeholder="Contoh: Ulangan bab aljabar" required autoFocus /></label>
+                <label>Jenis<select name="type" defaultValue={value('type', 'tugas')}><option value="tugas">Tugas</option><option value="ujian">Ujian</option></select></label>
+                <label>Mata pelajaran<select name="subjectId" defaultValue={value('subjectId')} required><option value="">Pilih mapel</option>{subjectOptions.map((subject) => <option key={subject.id} value={subject.id}>{subject.name}</option>)}</select></label>
+                <label>Kelas<select name="classId" defaultValue={value('classId')} required><option value="">Pilih kelas</option>{classes.filter((item) => item.status !== 'inactive').map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}</select></label>
+                <label>Guru<select name="teacherId" defaultValue={value('teacherId')}><option value="">Belum ditentukan</option>{activeTeachers.map((teacher) => <option key={teacher.id} value={teacher.id}>{teacher.fullName}</option>)}</select></label>
+                <div className="form-split"><label>Tenggat<input name="dueAt" type="datetime-local" defaultValue={datetimeLocalValue(value('dueAt'))} required /></label><label>Nilai maksimal<input name="maxScore" type="number" min="1" max="1000" defaultValue={value('maxScore', 100)} required /></label></div>
+                <label>Instruksi<textarea name="description" defaultValue={value('description')} rows="3" placeholder="Petunjuk untuk siswa" /></label>
+                <div className="form-split"><label>Semester<select name="semester" defaultValue={value('semester', currentSemester)}><option>Ganjil</option><option>Genap</option></select></label><label>Tahun ajaran<input name="academicYear" defaultValue={value('academicYear', currentAcademicYear)} required /></label></div>
+            </>}
+            {type === 'grades' && <>
+                <label>Siswa<select name="studentId" defaultValue={value('studentId')} required autoFocus><option value="">Pilih siswa</option>{activeStudents.map((student) => <option key={student.id} value={student.id}>{student.fullName} · {classLabel(student.classId, classes)}</option>)}</select></label>
+                <label>Mata pelajaran<select name="subjectId" defaultValue={value('subjectId')} required><option value="">Pilih mapel</option>{subjectOptions.map((subject) => <option key={subject.id} value={subject.id}>{subject.name}</option>)}</select></label>
+                <label>Nama penilaian<input name="assessmentName" defaultValue={value('assessmentName')} placeholder="Contoh: Ulangan bab 1" required /></label>
+                <div className="form-split"><label>Nilai<input name="score" type="number" min="0" defaultValue={value('score')} required /></label><label>Nilai maksimal<input name="maxScore" type="number" min="1" defaultValue={value('maxScore', 100)} required /></label></div>
+                <div className="form-split"><label>Tanggal<input name="date" type="date" defaultValue={dateInputValue(value('date'))} required /></label><label>Semester<select name="semester" defaultValue={value('semester', currentSemester)}><option>Ganjil</option><option>Genap</option></select></label></div>
+                <label>Tahun ajaran<input name="academicYear" defaultValue={value('academicYear', currentAcademicYear)} required /></label>
+            </>}
+            {type === 'uniforms' && <>
+                <label>Jenis seragam<input name="name" defaultValue={value('name')} placeholder="Contoh: Putih abu-abu" required autoFocus /></label>
+                <label>Hari<select name="day" defaultValue={value('day', 'Senin')} required>{['Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu'].map((day) => <option key={day}>{day}</option>)}</select></label>
+                <label>Keterangan<input name="description" defaultValue={value('description')} placeholder="Seragam lengkap dan atribut" /></label>
+                <label>Catatan<input name="notes" defaultValue={value('notes')} placeholder="Informasi tambahan" /></label>
+            </>}
+            {type === 'duties' && <>
+                <label>Kelas<select name="classId" defaultValue={value('classId')} required autoFocus><option value="">Pilih kelas</option>{classes.filter((item) => item.status !== 'inactive').map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}</select></label>
+                <label>Hari<select name="dayOfWeek" defaultValue={value('dayOfWeek', 'Senin')}>{['Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu'].map((day) => <option key={day}>{day}</option>)}</select></label>
+                <label>Nama petugas<textarea name="studentNames" defaultValue={value('studentNames')} rows="3" placeholder="Pisahkan nama dengan koma" required /></label>
+                <label>Catatan<input name="notes" defaultValue={value('notes')} placeholder="Area atau tugas piket" /></label>
+            </>}
             <div className="dialog-actions"><button className="button button-quiet" type="button" onClick={onClose}>Batal</button><button className="button button-primary" type="submit">{content.action}<ArrowRight size={16} /></button></div>
         </form>
     </dialog>;
@@ -477,6 +683,35 @@ function downloadCsv(rows, filename, fields = ['fullName', 'role', 'nis', 'class
     URL.revokeObjectURL(url);
 }
 function initials(name = '') { return name.split(/\s+/).filter(Boolean).slice(0, 2).map((part) => part[0]).join('').toUpperCase(); }
+function auditActionLabel(action) { return ({ create: 'Menambahkan data', update: 'Mengubah data', delete: 'Menghapus data', upsert: 'Mencatat kehadiran', 'create-access': 'Membuat akses masuk', restore: 'Memulihkan backup' })[action] || action || 'Aktivitas'; }
+function auditEntityLabel(entity) { return ({ member: 'pengguna', class: 'kelas', attendance: 'kehadiran', payment: 'pembayaran', event: 'agenda', subjects: 'mata pelajaran', schedules: 'jadwal', assignments: 'tugas atau ujian', grades: 'nilai', uniforms: 'seragam', duties: 'piket', backup: 'backup', school: 'pengaturan sekolah' })[entity] || entity || 'data'; }
+function formatAuditTime(value) {
+    const date = getEventDate(value);
+    return Number.isNaN(date.valueOf()) ? '—' : new Intl.DateTimeFormat('id-ID', { dateStyle: 'medium', timeStyle: 'short' }).format(date);
+}
+function schoolYear() {
+    const now = new Date();
+    const year = now.getFullYear();
+    return now.getMonth() >= 6 ? `${year}/${year + 1}` : `${year - 1}/${year}`;
+}
+function dateInputValue(value) {
+    const date = value ? getEventDate(value) : new Date();
+    if (Number.isNaN(date.valueOf())) return '';
+    return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
+}
+function datetimeLocalValue(value) {
+    const date = value ? getEventDate(value) : new Date();
+    if (Number.isNaN(date.valueOf())) return '';
+    return `${dateInputValue(date)}T${String(date.getHours()).padStart(2, '0')}:${String(date.getMinutes()).padStart(2, '0')}`;
+}
+function downloadJson(value, filename) {
+    const url = URL.createObjectURL(new Blob([JSON.stringify(value, null, 2)], { type: 'application/json' }));
+    const anchor = document.createElement('a');
+    anchor.href = url;
+    anchor.download = filename;
+    anchor.click();
+    URL.revokeObjectURL(url);
+}
 function classLabel(classId = '', classes = []) {
     return ({ 'class-x-a': 'X-A', 'class-xi-a': 'XI-A', 'class-xi-b': 'XI-B', 'class-xii-a': 'XII-A' })[classId]
         || classes.find((item) => item.id === classId)?.name

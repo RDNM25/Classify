@@ -501,9 +501,20 @@ td > strong { color: var(--text-strong); font-weight: 720; }
 .dialog-form label { display: grid; gap: 6px; }
 .dialog-form input, .dialog-form select { margin: 0; }
 .dialog-form select { cursor: pointer; }
+.dialog-form textarea { width: 100%; min-height: 76px; padding: 9px 10px; resize: vertical; border: 1px solid var(--line); border-radius: 8px; outline: 0; color: var(--text-strong); background: var(--surface); font: inherit; font-size: 10px; line-height: 1.5; }
+.dialog-form textarea:focus { border-color: var(--focus); box-shadow: 0 0 0 3px color-mix(in srgb, var(--focus) 14%, transparent); }
 .form-split { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 .form-hint { margin: 1px 0 0; color: var(--text-muted); font-size: 9px; }
 .dialog-actions { display: flex; justify-content: flex-end; gap: 8px; padding-top: 11px; margin-top: 3px; border-top: 1px solid var(--line-soft); }
+.account-setup-body { display: grid; gap: 11px; padding: 18px 21px 20px; }
+.account-setup-body > label { color: var(--text-soft); font-size: 9px; font-weight: 730; }
+.account-setup-link-row { display: flex; align-items: center; gap: 7px; }
+.account-setup-link-row input { flex: 1; min-width: 0; height: 37px; padding: 0 9px; border: 1px solid var(--line); border-radius: 8px; color: var(--text-strong); background: var(--surface-muted); font-size: 9px; }
+.account-setup-link-row .button { flex: 0 0 auto; min-height: 36px; padding: 0 10px; font-size: 9px; }
+.account-setup-body > a { display: inline-flex; align-items: center; gap: 5px; width: max-content; color: var(--plum-strong); font-size: 9px; font-weight: 720; text-decoration: none; }
+.account-setup-body > a:hover { text-decoration: underline; text-underline-offset: 3px; }
+.account-copy-message { margin: 0; color: var(--green); font-size: 9px; }
+.account-setup-body .dialog-actions { margin-top: 4px; }
 .mobile-scrim { display: none; }
 
 @media (max-width: 1200px) {
@@ -666,6 +677,88 @@ td > strong { color: var(--text-strong); font-weight: 720; }
 
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { scroll-behavior: auto !important; animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
+}
+
+.sidebar { overflow-y: auto; overscroll-behavior: contain; }
+.module-tabs { display: flex; gap: 5px; max-width: 100%; padding: 5px; overflow-x: auto; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); scrollbar-width: thin; }
+.module-tabs button { flex: 0 0 auto; min-height: 34px; padding: 0 12px; border: 0; border-radius: 8px; color: var(--text-soft); background: transparent; font-size: 10px; font-weight: 690; white-space: nowrap; transition: color .18s ease, background .18s ease; }
+.module-tabs button:hover { color: var(--text-strong); background: var(--surface-muted); }
+.module-tabs button.selected { color: var(--plum-strong); background: var(--plum-soft); font-weight: 770; }
+.management-workspace { display: grid; gap: 15px; min-width: 0; }
+.resource-panel { min-width: 0; overflow: hidden; }
+.resource-panel .section-toolbar { align-items: center; }
+.resource-table-wrap { overflow-x: auto; }
+.resource-table { min-width: 720px; }
+.resource-table th { height: 39px; text-align: left; }
+.resource-table td { min-height: 49px; }
+.resource-table td:last-child, .resource-table th:last-child { width: 76px; text-align: right; }
+.row-edit-button { min-height: 29px; padding: 0 9px; font-size: 9px; }
+.resource-empty { padding: 21px 14px; color: var(--text-muted); text-align: center; font-size: 10px; }
+.resource-footer { display: flex; align-items: center; justify-content: space-between; min-height: 43px; padding: 0 17px; border-top: 1px solid var(--line); color: var(--text-muted); font-size: 9px; }
+.resource-footer > span:last-child { display: inline-flex; align-items: center; gap: 6px; color: var(--green); }
+.resource-footer svg { color: currentColor; }
+.class-edit-button { min-height: 29px; padding: 0 9px; font-size: 9px; }
+.class-roster { padding-top: 12px; margin-top: 12px; border-top: 1px solid var(--line-soft); }
+.class-roster > strong { color: var(--text-strong); font-size: 9px; font-weight: 760; }
+.class-roster ul { display: grid; gap: 7px; padding: 0; margin: 9px 0 0; list-style: none; }
+.class-roster li { display: flex; align-items: center; justify-content: space-between; gap: 8px; color: var(--text-soft); font-size: 9px; }
+.class-roster li small, .roster-more { color: var(--text-muted); font-size: 8px; }
+.class-roster > p { margin: 8px 0 0; color: var(--text-muted); font-size: 9px; }
+.roster-more { display: block; margin-top: 7px; }
+.class-assign-link { display: inline-flex; align-items: center; gap: 5px; padding: 0; margin-top: 14px; border: 0; color: var(--plum-strong); background: transparent; font-size: 9px; font-weight: 740; }
+.class-assign-link:hover { text-decoration: underline; text-underline-offset: 3px; }
+.empty-panel { display: grid; min-height: 140px; place-items: center; padding: 20px; border: 1px solid var(--line); border-radius: var(--radius-card); color: var(--text-muted); background: var(--surface); font-size: 10px; }
+.school-settings-panel, .backup-panel { overflow: hidden; }
+.school-settings-panel .section-toolbar > svg, .backup-panel .section-toolbar > svg { color: var(--plum-strong); }
+.school-settings-form { display: grid; gap: 18px; padding: 20px; }
+.form-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 13px; }
+.school-settings-form label { display: grid; gap: 6px; color: var(--text-soft); font-size: 9px; font-weight: 720; }
+.school-settings-form input, .school-settings-form select { width: 100%; min-height: 37px; padding: 0 10px; border: 1px solid var(--line); border-radius: 8px; color: var(--text-strong); background: var(--surface); font-size: 10px; }
+.school-settings-form input:focus, .school-settings-form select:focus { outline: 0; border-color: var(--focus); box-shadow: 0 0 0 3px color-mix(in srgb, var(--focus) 14%, transparent); }
+.weekday-picker { min-width: 0; padding: 0; margin: 0; border: 0; }
+.weekday-picker legend { margin-bottom: 9px; color: var(--text-strong); font-size: 10px; font-weight: 750; }
+.weekday-picker > div { display: flex; flex-wrap: wrap; gap: 8px; }
+.weekday-picker label { display: inline-flex; align-items: center; gap: 6px; min-height: 32px; padding: 0 9px; border: 1px solid var(--line); border-radius: 8px; color: var(--text-soft); background: var(--surface); font-size: 8px; }
+.weekday-picker input { width: 14px; min-height: 14px; accent-color: var(--plum-strong); }
+.school-settings-form .dialog-actions { padding: 0; margin: 0; border: 0; }
+.backup-actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; padding: 18px; }
+.backup-actions > div { display: grid; align-content: start; justify-items: start; gap: 8px; padding: 15px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface-muted); }
+.backup-actions strong { color: var(--text-strong); font-size: 10px; }
+.backup-actions p { min-height: 31px; margin: 0; color: var(--text-muted); font-size: 8px; line-height: 1.5; }
+.backup-actions .button { min-height: 33px; font-size: 9px; }
+.file-input-label { position: relative; display: inline-flex; align-items: center; gap: 7px; max-width: 100%; min-height: 34px; padding: 0 10px; overflow: hidden; border: 1px solid var(--line); border-radius: 8px; color: var(--text-soft); background: var(--surface); font-size: 9px; text-overflow: ellipsis; white-space: nowrap; }
+.file-input-label input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; }
+.backup-note { display: flex; align-items: center; gap: 7px; padding: 0 18px 16px; margin: 0; color: var(--text-muted); font-size: 8px; line-height: 1.5; }
+.backup-note svg { flex: 0 0 auto; color: var(--peach-ink); }
+.notification-button.has-notifications .notification-dot { width: 8px; height: 8px; background: var(--red); }
+.status-label.inactive { color: var(--text-muted); }
+.status-label.inactive i { background: var(--text-muted); }
+.member-actions { display: flex; justify-content: flex-end; gap: 4px; }
+.member-actions .row-more { width: 29px; height: 29px; }
+.member-status-button { min-height: 27px; padding: 0 7px; border: 1px solid var(--line); border-radius: 7px; color: var(--text-soft); background: var(--surface); font-size: 8px; font-weight: 700; white-space: nowrap; }
+.member-status-button:hover { color: var(--plum-strong); border-color: var(--plum); background: var(--plum-soft); }
+.roster-toggle { padding: 0; margin-top: 8px; border: 0; color: var(--plum-strong); background: transparent; font-size: 8px; font-weight: 720; }
+.roster-toggle:hover { text-decoration: underline; text-underline-offset: 3px; }
+.audit-panel .section-toolbar > svg { color: var(--plum-strong); }
+.audit-panel table { min-width: 680px; }
+
+@media (max-width: 760px) {
+  .backup-actions { grid-template-columns: minmax(0, 1fr); }
+  .resource-panel .section-toolbar { align-items: flex-start; }
+  .form-grid { gap: 10px; }
+  .school-settings-form { padding: 15px; }
+}
+
+@media (max-width: 540px) {
+  .module-tabs button { min-height: 32px; padding: 0 10px; font-size: 8px; }
+  .resource-panel .section-toolbar { flex-direction: column; }
+  .resource-panel .section-toolbar .button { min-height: 33px; }
+  .form-grid { grid-template-columns: minmax(0, 1fr); }
+  .weekday-picker > div { gap: 6px; }
+  .weekday-picker label { padding: 0 7px; }
+  .backup-actions { padding: 13px; }
+  .resource-footer { padding-right: 12px; padding-left: 12px; }
+  .class-roster li { align-items: flex-start; flex-direction: column; gap: 3px; }
 }
 
 /* Approved school-admin dashboard composition */
