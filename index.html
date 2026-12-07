@@ -3,8 +3,19 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <meta name="theme-color" content="#f6f5fa" />
+    <meta name="theme-color" content="#F6F7F9" />
+    <meta name="color-scheme" content="light dark" />
     <meta name="description" content="Classify, portal admin sekolah untuk mengelola aktivitas dan data sekolah." />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600;700&family=Source+Code+Pro:wght@400;500;600&family=Wix+Madefor+Display:wght@400;500;600;700&display=swap" rel="stylesheet" />
+    <script>
+      try {
+        const saved = localStorage.getItem('classify-theme');
+        const dark = saved === 'dark' || (saved !== 'light' && window.matchMedia('(prefers-color-scheme: dark)').matches);
+        document.documentElement.dataset.theme = dark ? 'dark' : 'light';
+      } catch {}
+    </script>
     <title>Classify — Portal Admin Sekolah</title>
   </head>
   <body>

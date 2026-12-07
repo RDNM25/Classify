@@ -2,7 +2,7 @@ import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react'
 import {
     ArrowDownLeft, ArrowDownRight, ArrowRight, Bell, BookOpen, CalendarDays, Check,
     ChevronDown, ChevronRight, CircleHelp, Clock3, ClipboardList, Download,
-    GraduationCap, LayoutDashboard, LogOut, Menu, Moon,
+    GraduationCap, LayoutDashboard, LogOut, Menu, Monitor, Moon,
     Plus, Search, Settings2, ShieldCheck, Sun, Users, Wallet, X,
 } from 'lucide-react';
 import { onAuthStateChanged, signInWithEmailAndPassword, signOut } from 'firebase/auth';
@@ -44,7 +44,14 @@ const getEventDate = (value) => value?.seconds ? new Date(value.seconds * 1000) 
 function App() {
     const [user, setUser] = useState(undefined);
     const [activePage, setActivePage] = useState('dashboard');
-    const [darkMode, setDarkMode] = useState(() => localStorage.getItem('tugasnih-theme') === 'dark');
+    const [themeMode, setThemeMode] = useState(() => {
+        const savedTheme = localStorage.getItem('classify-theme');
+        if (['light', 'dark', 'system'].includes(savedTheme)) return savedTheme;
+        const legacyTheme = localStorage.getItem('tugasnih-theme');
+        return ['light', 'dark'].includes(legacyTheme) ? legacyTheme : 'system';
+    });
+    const [systemDarkMode, setSystemDarkMode] = useState(() => window.matchMedia?.('(prefers-color-scheme: dark)').matches ?? false);
+    const darkMode = themeMode === 'dark' || (themeMode === 'system' && systemDarkMode);
     const [mobileNavOpen, setMobileNavOpen] = useState(false);
     const [connection, setConnection] = useState('checking');
     const [school, setSchool] = useState(null);
@@ -63,9 +70,31 @@ function App() {
     const [loginBusy, setLoginBusy] = useState(false);
 
     useEffect(() => {
+        const media = window.matchMedia?.('(prefers-color-scheme: dark)');
+        if (!media) return undefined;
+        const updateSystemTheme = (event) => setSystemDarkMode(event.matches);
+        setSystemDarkMode(media.matches);
+        media.addEventListener?.('change', updateSystemTheme);
+        return () => media.removeEventListener?.('change', updateSystemTheme);
+    }, []);
+
+    useEffect(() => {
+        const syncThemeFromAnotherTab = (event) => {
+            if (event.key === 'classify-theme' && ['light', 'dark', 'system'].includes(event.newValue)) {
+                setThemeMode(event.newValue);
+            }
+        };
+        window.addEventListener('storage', syncThemeFromAnotherTab);
+        return () => window.removeEventListener('storage', syncThemeFromAnotherTab);
+    }, []);
+
+    useEffect(() => {
         document.documentElement.dataset.theme = darkMode ? 'dark' : 'light';
+        document.documentElement.style.colorScheme = darkMode ? 'dark' : 'light';
+        document.querySelector('meta[name="theme-color"]')?.setAttribute('content', darkMode ? '#111415' : '#F6F7F9');
+        localStorage.setItem('classify-theme', themeMode);
         localStorage.setItem('tugasnih-theme', darkMode ? 'dark' : 'light');
-    }, [darkMode]);
+    }, [darkMode, themeMode]);
 
     useEffect(() => onAuthStateChanged(auth, setUser), []);
 
@@ -264,7 +293,7 @@ function App() {
     };
 
     if (user === undefined) return <div className="boot-screen"><span className="brand-mark"><GraduationCap size={22} /></span><span>Menyiapkan ruang kerja…</span></div>;
-    if (!user) return <LoginScreen email={loginEmail} setEmail={setLoginEmail} password={loginPassword} setPassword={setLoginPassword} onSubmit={handleLogin} error={loginError} busy={loginBusy} darkMode={darkMode} onToggleTheme={() => setDarkMode((value) => !value)} />;
+    if (!user) return <LoginScreen email={loginEmail} setEmail={setLoginEmail} password={loginPassword} setPassword={setLoginPassword} onSubmit={handleLogin} error={loginError} busy={loginBusy} darkMode={darkMode} onToggleTheme={() => setThemeMode(darkMode ? 'light' : 'dark')} />;
 
     const titleForHeader = school?.name || 'SMA Cendekia Nusantara';
 
@@ -324,7 +353,7 @@ function App() {
                     </div>
                     <div className="topbar-actions">
                         <span className={`connection-pill ${connection}`}><span className="status-light" />{connection === 'emulator' ? 'Firebase lokal' : connection === 'connected' ? 'Terhubung' : connection === 'offline' ? 'Tidak terhubung' : 'Menyambungkan'}</span>
-                        <button className="icon-button theme-button" aria-label={darkMode ? 'Aktifkan mode terang' : 'Aktifkan mode gelap'} onClick={() => setDarkMode((value) => !value)}>{darkMode ? <Sun size={18} /> : <Moon size={18} />}</button>
+                        <button className="icon-button theme-button" aria-label={darkMode ? 'Aktifkan mode terang' : 'Aktifkan mode gelap'} title={darkMode ? 'Mode gelap aktif' : 'Mode terang aktif'} onClick={() => setThemeMode(darkMode ? 'light' : 'dark')}>{darkMode ? <Sun size={18} /> : <Moon size={18} />}</button>
                         <button className={`icon-button notification-button ${dashboard?.notificationCount ? 'has-notifications' : ''}`} aria-label={`Notifikasi${dashboard?.notificationCount ? `, ${dashboard.notificationCount} pengumuman` : ''}`} onClick={() => { setActivePage('events'); setNotice(dashboard?.notificationCount ? `${dashboard.notificationCount} pengumuman tersedia di kalender akademik.` : 'Belum ada pengumuman baru.'); }}><Bell size={18} />{dashboard?.notificationCount > 0 && <span className="notification-dot" />}</button>
                         <span className="avatar avatar-user topbar-avatar" aria-label={user?.displayName || 'Admin sekolah'}>{initials(user?.displayName || user?.email || 'Admin')}</span>
                     </div>
@@ -353,7 +382,7 @@ function App() {
                     {activePage === 'events' && <ManagementWorkspace variant="academic" data={pageData} loading={loading} school={school} onAdd={openDialog} onEdit={(type, record) => openDialog(type, record)} onSaveSchool={saveSchoolSettings} />}
                     {activePage === 'admin' && <ManagementWorkspace variant="admin" data={pageData} loading={loading} school={school} onAdd={openDialog} onEdit={(type, record) => openDialog(type, record)} onSaveSchool={saveSchoolSettings} />}
                     {activePage === 'reports' && <ReportsView members={pageData.reportMembers || []} attendance={pageData.reportAttendance || []} payments={pageData.reportPayments || []} grades={pageData.reportGrades || []} events={pageData.reportEvents || []} assignments={pageData.reportAssignments || []} auditLogs={pageData.reportAuditLogs || []} summary={pageData.reportSummary} school={school} loading={loading} onBackup={downloadBackup} onRestore={restoreBackup} />}
-                    {activePage === 'settings' && <SettingsView user={user} darkMode={darkMode} onToggleTheme={() => setDarkMode((value) => !value)} connection={connection} onLogout={handleLogout} />}
+                    {activePage === 'settings' && <SettingsView user={user} themeMode={themeMode} onSetThemeMode={setThemeMode} connection={connection} onLogout={handleLogout} />}
 
                     <footer className="page-footer"><span>© 2026 Classify</span><span className="footer-links"><button onClick={() => setNotice('Panduan admin sekolah sedang disiapkan.')}>Panduan</button><button onClick={() => setNotice('Hubungi administrator sekolah untuk mendapatkan bantuan.')}>Bantuan</button><span className="footer-version">Versi prototipe</span></span></footer>
                 </div>
@@ -524,8 +553,13 @@ function ReportsView({ members, attendance, payments, grades, events, assignment
     </div>;
 }
 
-function SettingsView({ user, darkMode, onToggleTheme, connection, onLogout }) {
-    return <div className="settings-layout"><DataPanel className="settings-panel"><div className="section-toolbar"><div><h2>Preferensi tampilan</h2><p>Sesuaikan ruang kerja agar nyaman digunakan.</p></div></div><div className="setting-row"><span className="setting-icon"><Moon size={18} /></span><span className="setting-copy"><strong>Tampilan gelap</strong><small>Kurangi cahaya layar saat suasana lebih redup.</small></span><button className={`switch ${darkMode ? 'on' : ''}`} role="switch" aria-checked={darkMode} aria-label="Tampilan gelap" onClick={onToggleTheme}><span /></button></div><div className="setting-row"><span className="setting-icon connection-setting"><ShieldCheck size={18} /></span><span className="setting-copy"><strong>Koneksi data</strong><small>{connection === 'emulator' ? 'Firebase Emulator lokal — data hanya di perangkat ini.' : connection === 'connected' ? 'Firebase terhubung.' : 'Belum tersambung ke server lokal.'}</small></span><span className={`connection-pill ${connection}`}><span className="status-light" />{connection === 'emulator' ? 'Lokal' : connection === 'connected' ? 'Terhubung' : 'Offline'}</span></div><div className="setting-row"><span className="setting-icon"><ShieldCheck size={18} /></span><span className="setting-copy"><strong>Perlindungan data</strong><small>Akses API admin diverifikasi dengan Firebase Authentication.</small></span><span className="setting-verified"><Check size={14} />Aktif</span></div><div className="settings-footnote">Akun demo dan semua data yang tampil merupakan data sintetis untuk keperluan prototipe.</div></DataPanel><DataPanel className="account-settings"><span className="avatar avatar-large avatar-user">{initials(user?.displayName || user?.email || 'Admin Demo')}</span><h2>{user?.displayName || 'Admin Demo'}</h2><p>{user?.email || ''}</p><span className="role-pill admin">Administrator sekolah</span><button className="button button-soft logout-button" onClick={onLogout}><LogOut size={16} />Keluar dari akun demo</button></DataPanel></div>;
+function SettingsView({ user, themeMode, onSetThemeMode, connection, onLogout }) {
+    const themeOptions = [
+        { id: 'light', label: 'Terang', icon: Sun },
+        { id: 'dark', label: 'Gelap', icon: Moon },
+        { id: 'system', label: 'Ikuti HP', icon: Monitor },
+    ];
+    return <div className="settings-layout"><DataPanel className="settings-panel"><div className="section-toolbar"><div><h2>Preferensi tampilan</h2><p>Sesuaikan ruang kerja agar nyaman digunakan.</p></div></div><div className="setting-row appearance-setting"><span className="setting-icon"><Sun size={18} /></span><span className="setting-copy"><strong>Tema tampilan</strong><small>Pilih tampilan terang, gelap, atau ikuti pengaturan perangkat.</small></span><div className="theme-segment" role="group" aria-label="Tema tampilan">{themeOptions.map(({ id, label, icon: Icon }) => <button key={id} type="button" className={`theme-option ${themeMode === id ? 'selected' : ''}`} aria-pressed={themeMode === id} onClick={() => onSetThemeMode(id)}><Icon size={15} /><span>{label}</span></button>)}</div></div><div className="setting-row"><span className="setting-icon connection-setting"><ShieldCheck size={18} /></span><span className="setting-copy"><strong>Koneksi data</strong><small>{connection === 'emulator' ? 'Firebase Emulator lokal — data hanya di perangkat ini.' : connection === 'connected' ? 'Firebase terhubung.' : 'Belum tersambung ke server lokal.'}</small></span><span className={`connection-pill ${connection}`}><span className="status-light" />{connection === 'emulator' ? 'Lokal' : connection === 'connected' ? 'Terhubung' : 'Offline'}</span></div><div className="setting-row"><span className="setting-icon"><ShieldCheck size={18} /></span><span className="setting-copy"><strong>Perlindungan data</strong><small>Akses API admin diverifikasi dengan Firebase Authentication.</small></span><span className="setting-verified"><Check size={14} />Aktif</span></div><div className="settings-footnote">Akun demo dan semua data yang tampil merupakan data sintetis untuk keperluan prototipe.</div></DataPanel><DataPanel className="account-settings"><span className="avatar avatar-large avatar-user">{initials(user?.displayName || user?.email || 'Admin Demo')}</span><h2>{user?.displayName || 'Admin Demo'}</h2><p>{user?.email || ''}</p><span className="role-pill admin">Administrator sekolah</span><button className="button button-soft logout-button" onClick={onLogout}><LogOut size={16} />Keluar dari akun demo</button></DataPanel></div>;
 }
 
 function AccountSetupDialog({ link, onClose }) {
