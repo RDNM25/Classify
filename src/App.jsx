@@ -669,12 +669,24 @@ function DataPanel({ children, className = '' }) { return <section className={`p
 
 function MembersView({ rows, classes, loading, query, setQuery, onEdit, onToggleStatus, onCreateAccess }) {
     const [filter, setFilter] = useState('Semua');
-    const visibleRows = rows.filter((row) => filter === 'Semua'
+    const [classFilter, setClassFilter] = useState('all');
+    const classRows = rows.filter((row) => classFilter === 'all'
+        || (classFilter === 'unassigned' && row.role === 'student' && !row.classId)
+        || row.classId === classFilter);
+    const visibleRows = classRows.filter((row) => filter === 'Semua'
         || (filter === 'Siswa' && row.role === 'student' && row.status !== 'inactive')
         || (filter === 'Guru' && row.role === 'teacher' && row.status !== 'inactive')
         || (filter === 'Nonaktif' && row.status === 'inactive'));
+    const countForFilter = (tab) => tab === 'Semua' ? classRows.length
+        : tab === 'Nonaktif' ? classRows.filter((row) => row.status === 'inactive').length
+            : classRows.filter((row) => row.role === (tab === 'Siswa' ? 'student' : 'teacher') && row.status !== 'inactive').length;
     return <DataPanel>
-        <div className="data-toolbar"><div className="filter-tabs" aria-label="Filter warga sekolah">{['Semua', 'Siswa', 'Guru', 'Nonaktif'].map((tab) => <button key={tab} type="button" aria-pressed={filter === tab} className={filter === tab ? 'selected' : ''} onClick={() => setFilter(tab)}>{tab}<small>{tab === 'Semua' ? rows.length : tab === 'Nonaktif' ? rows.filter((row) => row.status === 'inactive').length : rows.filter((row) => row.role === (tab === 'Siswa' ? 'student' : 'teacher') && row.status !== 'inactive').length}</small></button>)}</div><label className="search-field"><Search size={17} /><span className="sr-only">Cari warga sekolah</span><input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Cari nama atau nomor induk" /></label><button className="icon-button export-button" aria-label="Unduh daftar" onClick={() => downloadCsv(visibleRows, 'warga-sekolah.csv')}><Download size={17} /></button></div>
+        <search className="data-toolbar" aria-label="Cari dan filter warga sekolah">
+            <div className="filter-tabs" aria-label="Filter peran">{['Semua', 'Siswa', 'Guru', 'Nonaktif'].map((tab) => <button key={tab} type="button" aria-pressed={filter === tab} className={filter === tab ? 'selected' : ''} onClick={() => setFilter(tab)}>{tab}<small>{countForFilter(tab)}</small></button>)}</div>
+            <label className="member-class-filter"><span className="sr-only">Filter berdasarkan kelas</span><select className="filter-button member-class-select" name="classFilter" value={classFilter} onChange={(event) => setClassFilter(event.target.value)}><option value="all">Semua kelas</option>{classes.filter((item) => item.status !== 'inactive').map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}<option value="unassigned">Belum ditempatkan</option></select></label>
+            <label className="search-field"><Search size={17} /><span className="sr-only">Cari warga sekolah</span><input type="search" name="q" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Cari nama atau nomor induk" /></label>
+            <button type="button" className="icon-button export-button" aria-label="Unduh daftar" onClick={() => downloadCsv(visibleRows, 'warga-sekolah.csv')}><Download size={17} /></button>
+        </search>
         <div className="table-wrap"><table aria-busy={loading}><thead><tr><th>Nama</th><th>Peran</th><th>Kelas / bidang</th><th>Email</th><th>Status</th><th><span className="sr-only">Aksi</span></th></tr></thead><tbody>
             {visibleRows.map((person, index) => <tr key={person.id}><td><span className="person-cell"><span className={`avatar person-tone-${index % 5}`}>{initials(person.fullName)}</span><span><strong>{person.fullName}</strong><small>{person.nis ? `NIS ${person.nis}` : person.subject || 'Warga sekolah'}</small></span></span></td><td><span className={`role-pill ${person.role}`}>{person.role === 'student' ? 'Siswa' : 'Guru'}</span></td><td>{person.classId ? classLabel(person.classId, classes) : person.subject || '—'}</td><td>{person.email || '—'}</td><td><span className={`status-label ${person.status === 'inactive' ? 'inactive' : ''}`}><i />{person.status === 'inactive' ? 'Nonaktif' : 'Aktif'}</span></td><td><div className="member-actions"><button className="row-more" aria-label={`Ubah data ${person.fullName}`} onClick={() => onEdit(person)}><Settings2 size={16} /></button>{!person.authUid && person.email && person.status !== 'inactive' && <button className="member-status-button member-access-button" onClick={() => onCreateAccess(person)}>Buat akses</button>}<button className="member-status-button" onClick={() => onToggleStatus(person)}>{person.status === 'inactive' ? 'Aktifkan' : 'Nonaktifkan'}</button></div></td></tr>)}
             {!visibleRows.length && (loading ? <TableSkeleton columns={6} label="Memuat warga sekolah…" /> : <tr><td colSpan="6"><EmptyState message="Tidak ada warga sekolah yang cocok." /></td></tr>)}

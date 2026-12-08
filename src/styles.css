@@ -378,6 +378,9 @@ button:disabled { cursor: not-allowed; }
 .filter-tabs button.selected { color: var(--text-strong); background: var(--surface); }
 .filter-tabs small { display: inline-grid; place-items: center; min-width: 16px; height: 16px; padding: 0 3px; border-radius: 100px; color: var(--text-muted); background: var(--surface-soft); font-size: 8px; font-weight: 750; }
 .filter-tabs button.selected small { color: var(--plum-strong); background: var(--plum-soft); }
+.member-class-filter { display: inline-flex; align-items: center; flex: 0 1 auto; min-width: 0; }
+.member-class-select { width: clamp(145px, 17vw, 200px); max-width: 220px; cursor: pointer; }
+.member-class-select:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
 .search-field { display: flex; align-items: center; gap: 8px; min-width: 180px; width: min(320px, 30vw); min-height: 35px; padding: 0 10px; margin-left: auto; border: 1px solid var(--line); border-radius: 9px; color: var(--text-muted); background: var(--surface); }
 .search-field:focus-within { border-color: var(--focus); }
 .search-field input { width: 100%; min-width: 0; padding: 0; border: 0; outline: 0; color: var(--text-strong); background: transparent; font-size: 9px; }
@@ -696,6 +699,7 @@ dialog::backdrop { overflow: hidden; overscroll-behavior: contain; }
   .event-note { min-height: 175px; }
   .event-note h2 { margin-top: 13px; }
   .data-toolbar { flex-wrap: wrap; }
+  .member-class-filter { order: 2; flex: 0 1 200px; }
   .search-field { order: 2; width: auto; flex: 1; min-width: 170px; margin-left: 0; }
   .export-button { order: 2; }
   .finance-summary { min-height: 143px; padding: 19px; }
@@ -757,8 +761,10 @@ dialog::backdrop { overflow: hidden; overscroll-behavior: contain; }
   .data-toolbar { gap: 8px; padding: 11px; }
   .filter-tabs { width: 100%; }
   .filter-tabs button { flex: 1; justify-content: center; }
-  .search-field { order: 0; min-width: 0; height: 34px; }
-  .export-button { order: 0; }
+  .member-class-filter { order: 1; flex: 1 1 135px; }
+  .member-class-select { width: 100%; max-width: none; min-width: 0; }
+  .search-field { order: 2; flex: 1 1 145px; min-width: 0; height: 34px; }
+  .export-button { order: 2; }
   table { min-width: 650px; }
   .finance-summary { align-items: flex-start; flex-direction: column; gap: 13px; padding: 17px; }
   .finance-summary-copy { gap: 5px; }
