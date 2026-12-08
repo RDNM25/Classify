@@ -1,5 +1,5 @@
 import { useEffect, useId, useRef, useState } from 'react';
-import { CalendarDays, ChevronDown, ChevronLeft, ChevronRight, Clock3 } from 'lucide-react';
+import { CalendarDays, ChevronDown, ChevronLeft, ChevronRight } from 'lucide-react';
 
 const dateKey = (date) => `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
 
@@ -106,7 +106,7 @@ export default function DateTimePicker({ name, value, includeTime = false, descr
                 <span className="date-picker-trigger-copy"><strong>{selectedDateShortLabel}</strong><small>{includeTime ? 'Tanggal kegiatan' : 'Tanggal penilaian'}</small></span>
                 <ChevronDown className="date-picker-chevron" size={16} />
             </button>
-            {includeTime && <div className="date-picker-time-badge"><Clock3 size={15} /><input type="time" aria-label="Waktu kegiatan" value={time} required onChange={(event) => setTime(event.target.value)} /></div>}
+            {includeTime && <div className="date-picker-time-badge"><span className="date-picker-time-prefix" aria-hidden="true">JAM</span><input type="time" aria-label="Waktu kegiatan" value={time} required onChange={(event) => setTime(event.target.value)} /></div>}
         </div>
         <div className={`date-picker-popover${openAbove ? ' opens-above' : ''}`} id={pickerId} role="group" aria-label="Pilih tanggal dan waktu" hidden={!open}>
             <div className="date-picker-popover-heading">

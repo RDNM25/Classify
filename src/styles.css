@@ -1041,11 +1041,16 @@ h1, h2, h3, .brand-name, .class-card h2 { font-family: var(--font-display); }
 .date-picker-trigger-copy { display: grid; gap: 3px; flex: 1; min-width: 0; }
 .date-picker-trigger-copy strong { overflow: hidden; color: var(--text-strong); font-size: 12px; font-weight: 690; text-overflow: ellipsis; text-transform: capitalize; white-space: nowrap; }
 .date-picker-trigger-copy small { color: var(--text-muted); font-size: 10px; font-weight: 500; }
-.date-picker-time-badge { display: inline-flex; align-items: center; justify-content: center; gap: 6px; flex: 0 0 auto; min-height: 58px; padding: 6px 9px; border: 1px solid color-mix(in srgb, var(--mint-strong) 40%, var(--line)); border-radius: 14px; color: var(--mint-ink); background: color-mix(in srgb, var(--mint) 42%, var(--surface-raised)); }
-.date-picker-time-badge > svg { flex: 0 0 auto; color: var(--mint-strong); }
-.dialog-form .date-picker-time-badge input[type='time'] { width: 77px; min-height: 36px; padding: 4px 2px; border: 0; border-radius: 8px; color: var(--text-strong); color-scheme: light; background: transparent; font-size: 12px; font-variant-numeric: tabular-nums; }
+.date-picker-time-badge { display: inline-flex; align-items: center; justify-content: center; gap: 7px; flex: 0 0 auto; min-height: 58px; padding: 6px 9px; border: 1px solid color-mix(in srgb, var(--mint-strong) 40%, var(--line)); border-radius: 14px; color: var(--mint-ink); background: color-mix(in srgb, var(--mint) 34%, var(--surface-raised)); transition: border-color 180ms ease, background-color 180ms ease, box-shadow 180ms ease; }
+.date-picker-time-badge:hover { border-color: color-mix(in srgb, var(--mint-strong) 68%, var(--line)); background: color-mix(in srgb, var(--mint) 46%, var(--surface-raised)); }
+.date-picker-time-badge:focus-within { border-color: var(--plum); box-shadow: 0 0 0 3px color-mix(in srgb, var(--focus) 16%, transparent); }
+.date-picker-time-prefix { color: var(--mint-ink); font-size: 9px; font-weight: 800; letter-spacing: .08em; }
+.dialog-form .date-picker-time-badge input[type='time'] { width: 92px; min-height: 40px; padding: 5px 7px 5px 9px; border: 1px solid color-mix(in srgb, var(--mint-strong) 34%, var(--line)); border-radius: 10px; color: var(--text-strong); color-scheme: light; accent-color: var(--plum-strong); background: var(--surface-raised); font-size: 13px; font-variant-numeric: tabular-nums; font-weight: 700; transition: border-color 160ms ease, background-color 160ms ease, box-shadow 160ms ease; }
 :root[data-theme='dark'] .dialog-form .date-picker-time-badge input[type='time'] { color-scheme: dark; }
-.dialog-form .date-picker-time-badge input[type='time']:focus { border: 0; box-shadow: none; outline: 2px solid var(--focus); outline-offset: 1px; }
+.dialog-form .date-picker-time-badge input[type='time']:hover { border-color: var(--mint-strong); background: var(--surface); }
+.dialog-form .date-picker-time-badge input[type='time']:focus-visible { border-color: var(--focus); box-shadow: 0 0 0 3px color-mix(in srgb, var(--focus) 18%, transparent); outline: 0; }
+.dialog-form .date-picker-time-badge input[type='time']::-webkit-calendar-picker-indicator { margin-inline-start: 5px; padding: 4px; border-radius: 7px; background-color: color-mix(in srgb, var(--plum-soft) 26%, transparent); opacity: .86; cursor: pointer; transition: background-color 160ms ease, opacity 160ms ease; }
+.dialog-form .date-picker-time-badge input[type='time']::-webkit-calendar-picker-indicator:hover { background-color: color-mix(in srgb, var(--plum-soft) 54%, transparent); opacity: 1; }
 .date-picker-chevron { flex: 0 0 auto; color: var(--text-muted); transition: transform 180ms ease; }
 .date-picker-trigger[aria-expanded='true'] .date-picker-chevron { transform: rotate(180deg); }
 .date-picker-popover { position: absolute; top: calc(100% + 8px); left: 0; z-index: 30; width: min(328px, calc(100vw - 44px)); max-height: min(65vh, 440px); padding: 16px; overflow-y: auto; border: 1px solid var(--line); border-radius: 18px; color: var(--text); background: var(--surface-raised); box-shadow: 0 20px 46px rgb(10 11 13 / 24%); transform-origin: top left; animation: date-picker-enter 180ms cubic-bezier(.22, 1, .36, 1) both; scrollbar-color: var(--line) transparent; scrollbar-width: thin; }
@@ -1072,7 +1077,7 @@ h1, h2, h3, .brand-name, .class-card h2 { font-family: var(--font-display); }
 .date-picker-today:hover { background: var(--plum-soft); }
 .date-picker-done { color: var(--on-primary); background: var(--plum); }
 .date-picker-done:hover { background: var(--plum-strong); }
-@media (prefers-reduced-motion: reduce) { .date-picker-popover { animation: none; } .date-picker-day, .date-picker-trigger, .date-picker-nav { transition: none; } }
+@media (prefers-reduced-motion: reduce) { .date-picker-popover { animation: none; } .date-picker-day, .date-picker-trigger, .date-picker-nav, .date-picker-time-badge, .date-picker-time-badge input[type='time'] { transition: none; } }
 .form-field { display: grid; align-content: start; gap: 7px; min-width: 0; color: var(--text-soft); font-size: 12px; font-weight: 730; }
 .form-field-label { display: block; }
 .form-split:has(> .form-field .date-picker) { grid-template-columns: minmax(0, 1fr); }
