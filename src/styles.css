@@ -232,9 +232,76 @@ button:disabled { cursor: not-allowed; }
 .panel-heading p, .section-toolbar p { margin: 5px 0 0; color: var(--text-muted); font-size: 10px; line-height: 1.55; }
 .select-pill, .filter-button { display: inline-flex; align-items: center; gap: 7px; min-height: 28px; padding: 0 9px; border: 1px solid var(--line); border-radius: 8px; color: var(--text-soft); background: var(--surface); font-size: 9px; font-weight: 650; }
 .attendance-range { position: relative; display: inline-flex; flex: 0 0 auto; }
-.attendance-range .select-pill { appearance: none; min-width: 75px; padding-right: 29px; cursor: pointer; }
-.attendance-range > svg { position: absolute; inset-inline-end: 9px; top: 50%; pointer-events: none; transform: translateY(-50%); }
-.attendance-range:focus-within .select-pill { outline: 2px solid var(--focus); outline-offset: 2px; }
+.attendance-range .select-pill {
+  appearance: none;
+  min-width: 92px;
+  min-height: 40px;
+  padding: 0 38px 0 15px;
+  border-color: color-mix(in srgb, var(--plum) 38%, var(--line));
+  color: var(--text-strong);
+  background: color-mix(in srgb, var(--plum-soft) 16%, var(--surface));
+  box-shadow: inset 0 1px 0 color-mix(in srgb, white 18%, transparent), 0 2px 8px rgb(17 20 21 / 6%);
+  font-size: 12px;
+  font-weight: 740;
+  letter-spacing: .01em;
+  cursor: pointer;
+  transition: color 180ms ease, border-color 180ms ease, background-color 180ms ease, box-shadow 180ms ease, transform 140ms ease;
+}
+.attendance-range .select-pill:hover {
+  border-color: var(--plum);
+  background: color-mix(in srgb, var(--plum-soft) 30%, var(--surface));
+  box-shadow: 0 4px 12px color-mix(in srgb, var(--plum) 14%, transparent);
+  transform: translateY(-1px);
+}
+.attendance-range .select-pill:active { transform: translateY(0) scale(.98); }
+.attendance-range > svg {
+  position: absolute;
+  inset-inline-end: 11px;
+  top: 50%;
+  color: var(--plum-strong);
+  pointer-events: none;
+  transform: translateY(-50%);
+  transition: color 180ms ease, transform 180ms ease;
+}
+.attendance-range .select-pill:open + svg { color: var(--plum-strong); transform: translateY(-50%) rotate(180deg); }
+.attendance-range:focus-within .select-pill {
+  border-color: var(--focus);
+  outline: 2px solid color-mix(in srgb, var(--focus) 32%, transparent);
+  outline-offset: 2px;
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--focus) 12%, transparent);
+}
+@supports (appearance: base-select) {
+  .attendance-range .select-pill,
+  .attendance-range .select-pill::picker(select) { appearance: base-select; }
+  .attendance-range .select-pill::picker-icon { display: none; }
+  .attendance-range .select-pill::picker(select) {
+    min-width: 132px;
+    padding: 6px;
+    border: 1px solid var(--line);
+    border-radius: 16px;
+    color: var(--text-soft);
+    background: var(--surface-raised);
+    box-shadow: 0 16px 34px rgb(0 0 0 / 20%);
+  }
+  .attendance-range .select-pill option {
+    padding: 9px 11px;
+    border-radius: 10px;
+    color: var(--text-soft);
+    background: transparent;
+    cursor: pointer;
+  }
+  .attendance-range .select-pill option:checked {
+    color: var(--plum-strong);
+    background: var(--plum-soft);
+    font-weight: 750;
+  }
+  .attendance-range .select-pill option:hover,
+  .attendance-range .select-pill option:focus-visible {
+    color: var(--text-strong);
+    background: var(--surface-muted);
+  }
+  .attendance-range .select-pill option::checkmark { color: var(--plum-strong); }
+}
 .chart-summary { display: flex; align-items: flex-end; gap: 13px; margin-top: 17px; }
 .chart-summary > div { display: flex; align-items: baseline; gap: 8px; }
 .chart-summary strong { color: var(--text-strong); font-size: 24px; font-weight: 810; letter-spacing: -.06em; font-variant-numeric: tabular-nums; }
