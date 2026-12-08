@@ -390,7 +390,10 @@ button:disabled { cursor: not-allowed; }
   @media (pointer: fine) {
     .member-class-filter .member-class-select,
     .member-class-filter .member-class-select::picker(select) { appearance: base-select; }
-    .member-class-filter .member-class-select::picker-icon { display: none; }
+    .member-class-filter::after { display: none; }
+    .member-class-filter .member-class-select { padding-inline-end: 15px; }
+    .member-class-filter .member-class-select::picker-icon { display: block; flex: 0 0 auto; margin-inline-start: 12px; color: var(--plum-strong); transition: rotate 180ms cubic-bezier(.16, 1, .3, 1); }
+    .member-class-filter .member-class-select:open::picker-icon { rotate: 180deg; }
     .member-class-filter .member-class-select::picker(select) { min-width: 240px; max-height: min(50vh, 320px); padding: 6px; overflow: auto; border: 1px solid var(--line); border-radius: 16px; color: var(--text-soft); background: var(--surface-raised); box-shadow: 0 16px 34px rgb(0 0 0 / 20%); opacity: 0; translate: 0 -4px; transition: opacity 180ms cubic-bezier(.16, 1, .3, 1), translate 180ms cubic-bezier(.16, 1, .3, 1), display 180ms, overlay 180ms; transition-behavior: allow-discrete; }
     .member-class-filter .member-class-select:open::picker(select) { opacity: 1; translate: 0 0; }
     @starting-style {
@@ -409,7 +412,8 @@ button:disabled { cursor: not-allowed; }
 }
 @supports (appearance: base-select) {
   @media (pointer: fine) and (prefers-reduced-motion: reduce) {
-    .member-class-filter .member-class-select::picker(select) { transition: none !important; }
+    .member-class-filter .member-class-select::picker(select),
+    .member-class-filter .member-class-select::picker-icon { transition: none !important; }
   }
 }
 @media (pointer: coarse) {
