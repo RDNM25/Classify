@@ -121,6 +121,11 @@ const coreTables = {
   grades: 'nilai',
   attendance: 'kehadiran',
   payments: 'pembayaran',
+  events: 'agenda',
+  uniforms: 'seragam',
+  duties: 'jadwal_piket',
+  auditLogs: 'audit_logs',
+  _system: 'school_seed_state',
 };
 
 const coreFields = {
@@ -131,10 +136,15 @@ const coreFields = {
   assignments: ['title', 'description', 'type', 'startsAt', 'dueAt', 'classId', 'subjectId', 'teacherId', 'maxScore', 'semester', 'academicYear', 'status', 'createdAt', 'updatedAt'],
   grades: ['taskId', 'studentId', 'classId', 'subjectId', 'assessmentName', 'score', 'maxScore', 'date', 'note', 'semester', 'academicYear', 'status', 'createdAt', 'updatedAt'],
   attendance: ['studentId', 'classId', 'scheduleId', 'date', 'status', 'note', 'updatedAt', 'updatedBy'],
-  payments: ['studentId', 'classId', 'type', 'amount', 'paidAt', 'proof', 'proofUrl', 'status', 'recordedBy', 'note', 'createdAt', 'updatedAt'],
+  payments: ['studentId', 'classId', 'type', 'amount', 'paidAt', 'proof', 'status', 'recordedBy', 'note', 'createdAt', 'updatedAt'],
+  events: ['title', 'type', 'location', 'description', 'classId', 'startsAt', 'endsAt', 'status', 'createdAt', 'updatedAt'],
+  uniforms: ['name', 'day', 'description', 'notes', 'status', 'createdAt', 'updatedAt'],
+  duties: ['classId', 'dayOfWeek', 'studentNames', 'notes', 'status', 'createdAt', 'updatedAt'],
+  auditLogs: ['actorUid', 'actorEmail', 'action', 'entity', 'entityId', 'detail', 'createdAt'],
+  _system: ['version', 'seededAt', 'recordCounts'],
 };
 
-const hasCoreTable = (collection) => Object.hasOwn(coreTables, collection);
+const hasRelationalTable = (collection) => Object.hasOwn(coreTables, collection);
 const textOrNull = (value) => typeof value === 'string' && value.trim() ? value.trim() : null;
 const timeOrNull = (value) => {
   if (typeof value !== 'string') return null;
@@ -281,6 +291,55 @@ function coreDbRow(collection, schoolId, id, value) {
     created_at: timestampOrNull(data.createdAt),
     updated_at: timestampOrNull(data.updatedAt),
   };
+  if (collection === 'events') return {
+    ...common,
+    title: textOrNull(data.title) || id,
+    event_type: textOrNull(data.type) || 'Kegiatan sekolah',
+    location: textOrNull(data.location),
+    description: textOrNull(data.description),
+    class_id: textOrNull(data.classId),
+    starts_at: timestampOrNull(data.startsAt),
+    ends_at: timestampOrNull(data.endsAt),
+    status: textOrNull(data.status) || 'active',
+    created_at: timestampOrNull(data.createdAt),
+    updated_at: timestampOrNull(data.updatedAt),
+  };
+  if (collection === 'uniforms') return {
+    ...common,
+    name: textOrNull(data.name) || id,
+    day: textOrNull(data.day) || '',
+    description: textOrNull(data.description),
+    notes: textOrNull(data.notes),
+    status: textOrNull(data.status) || 'active',
+    created_at: timestampOrNull(data.createdAt),
+    updated_at: timestampOrNull(data.updatedAt),
+  };
+  if (collection === 'duties') return {
+    ...common,
+    class_id: textOrNull(data.classId),
+    day_of_week: textOrNull(data.dayOfWeek) || '',
+    student_names: textOrNull(data.studentNames) || '',
+    notes: textOrNull(data.notes),
+    status: textOrNull(data.status) || 'active',
+    created_at: timestampOrNull(data.createdAt),
+    updated_at: timestampOrNull(data.updatedAt),
+  };
+  if (collection === 'auditLogs') return {
+    ...common,
+    actor_uid: textOrNull(data.actorUid),
+    actor_email: textOrNull(data.actorEmail),
+    action: textOrNull(data.action) || 'unknown',
+    entity: textOrNull(data.entity) || 'unknown',
+    entity_id: textOrNull(data.entityId) || id,
+    detail: jsonSafe(data.detail || {}),
+    created_at: timestampOrNull(data.createdAt) || new Date().toISOString(),
+  };
+  if (collection === '_system') return {
+    ...common,
+    version: Number(data.version || 1),
+    seeded_at: timestampOrNull(data.seededAt),
+    record_counts: jsonSafe(data.recordCounts || {}),
+  };
   throw new Error(`Unsupported relational collection: ${collection}`);
 }
 
@@ -395,6 +454,55 @@ function legacyCoreData(collection, row, classId = null) {
     ...(row.catatan ? { note: row.catatan } : {}),
     ...(row.created_at ? { createdAt: row.created_at } : {}),
     ...(row.updated_at ? { updatedAt: row.updated_at } : {}),
+  };
+  if (collection === 'events') return {
+    ...extra,
+    title: row.title,
+    type: row.event_type,
+    ...(row.location ? { location: row.location } : {}),
+    ...(row.description ? { description: row.description } : {}),
+    classId: row.class_id || '',
+    startsAt: row.starts_at,
+    ...(row.ends_at ? { endsAt: row.ends_at } : {}),
+    status: row.status,
+    ...(row.created_at ? { createdAt: row.created_at } : {}),
+    ...(row.updated_at ? { updatedAt: row.updated_at } : {}),
+  };
+  if (collection === 'uniforms') return {
+    ...extra,
+    name: row.name,
+    day: row.day,
+    ...(row.description ? { description: row.description } : {}),
+    ...(row.notes ? { notes: row.notes } : {}),
+    status: row.status,
+    ...(row.created_at ? { createdAt: row.created_at } : {}),
+    ...(row.updated_at ? { updatedAt: row.updated_at } : {}),
+  };
+  if (collection === 'duties') return {
+    ...extra,
+    classId: row.class_id || '',
+    dayOfWeek: row.day_of_week,
+    studentNames: row.student_names,
+    ...(row.notes ? { notes: row.notes } : {}),
+    status: row.status,
+    ...(row.created_at ? { createdAt: row.created_at } : {}),
+    ...(row.updated_at ? { updatedAt: row.updated_at } : {}),
+  };
+  if (collection === 'auditLogs') return {
+    ...extra,
+    ...(row.actor_uid ? { actorUid: row.actor_uid } : {}),
+    ...(row.actor_email ? { actorEmail: row.actor_email } : {}),
+    action: row.action,
+    entity: row.entity,
+    entityId: row.entity_id,
+    detail: row.detail || {},
+    createdAt: row.created_at,
+  };
+  if (collection === '_system') return {
+    ...extra,
+    version: Number(row.version),
+    ...(row.seeded_at ? { seededAt: row.seeded_at } : {}),
+    recordCounts: row.record_counts || {},
   };
   throw new Error(`Unsupported relational collection: ${collection}`);
 }
@@ -518,6 +626,7 @@ async function deleteCoreRecords(schoolId, collection, ids) {
 
 class RecordDocumentReference {
   constructor(schoolId, collection, id = randomUUID()) {
+    if (!hasRelationalTable(collection)) throw new Error(`Unsupported relational school data collection: ${collection}`);
     this.schoolId = schoolId;
     this.collectionName = collection;
     this.id = id;
@@ -525,20 +634,9 @@ class RecordDocumentReference {
   }
 
   async get() {
-    if (hasCoreTable(this.collectionName)) {
-      const records = await relationalRecords(this.schoolId, this.collectionName, [this.id]);
-      const record = records.find((item) => item.id === this.id);
-      return new DocumentSnapshot(this.id, record?.data ?? null);
-    }
-    const { data, error } = await supabase
-      .from('school_records')
-      .select('data')
-      .eq('school_id', this.schoolId)
-      .eq('collection', this.collectionName)
-      .eq('id', this.id)
-      .maybeSingle();
-    throwIfError(error);
-    return new DocumentSnapshot(this.id, data?.data ?? null);
+    const records = await relationalRecords(this.schoolId, this.collectionName, [this.id]);
+    const record = records.find((item) => item.id === this.id);
+    return new DocumentSnapshot(this.id, record?.data ?? null);
   }
 
   async set(value, options = {}) {
@@ -547,33 +645,11 @@ class RecordDocumentReference {
       const current = await this.get();
       next = { ...(current.data() || {}), ...next };
     }
-    if (hasCoreTable(this.collectionName)) {
-      await writeCoreRecords(this.schoolId, this.collectionName, [{ id: this.id, data: next }]);
-      return;
-    }
-    const now = new Date().toISOString();
-    const { error } = await supabase.from('school_records').upsert({
-      school_id: this.schoolId,
-      collection: this.collectionName,
-      id: this.id,
-      data: next,
-      updated_at: now,
-    }, { onConflict: 'school_id,collection,id' });
-    throwIfError(error);
+    await writeCoreRecords(this.schoolId, this.collectionName, [{ id: this.id, data: next }]);
   }
 
   async create(value) {
-    if (hasCoreTable(this.collectionName)) {
-      await writeCoreRecords(this.schoolId, this.collectionName, [{ id: this.id, data: jsonSafe(value) }], { insertOnly: true });
-      return;
-    }
-    const { error } = await supabase.from('school_records').insert({
-      school_id: this.schoolId,
-      collection: this.collectionName,
-      id: this.id,
-      data: jsonSafe(value),
-    });
-    throwIfError(error);
+    await writeCoreRecords(this.schoolId, this.collectionName, [{ id: this.id, data: jsonSafe(value) }], { insertOnly: true });
   }
 
   async update(value) {
@@ -583,22 +659,13 @@ class RecordDocumentReference {
   }
 
   async delete() {
-    if (hasCoreTable(this.collectionName)) {
-      await deleteCoreRecords(this.schoolId, this.collectionName, [this.id]);
-      return;
-    }
-    const { error } = await supabase.from('school_records')
-      .delete()
-      .eq('school_id', this.schoolId)
-      .eq('collection', this.collectionName)
-      .eq('id', this.id);
-    throwIfError(error);
+    await deleteCoreRecords(this.schoolId, this.collectionName, [this.id]);
   }
 }
 
 class RecordCollectionReference {
   constructor(schoolId, collection) {
-    if (!/^[\w-]{1,100}$/.test(collection)) throw new Error('Invalid school data collection.');
+    if (!hasRelationalTable(collection)) throw new Error(`Unsupported relational school data collection: ${collection}`);
     this.schoolId = schoolId;
     this.collectionName = collection;
     this.filters = [];
@@ -646,38 +713,7 @@ class RecordCollectionReference {
   }
 
   async get() {
-    if (hasCoreTable(this.collectionName)) {
-      let records = await relationalRecords(this.schoolId, this.collectionName);
-      records = records.filter((record) => this.filters.every(({ field, operator, value }) => {
-        const result = compare(record.data?.[field], value);
-        if (operator === '==') return result === 0;
-        if (operator === '!=') return result !== 0;
-        if (operator === '>') return result > 0;
-        if (operator === '>=') return result >= 0;
-        if (operator === '<') return result < 0;
-        return result <= 0;
-      }));
-      for (const { field, direction } of [...this.sorts].reverse()) {
-        records.sort((left, right) => compare(left.data?.[field], right.data?.[field]) * (direction === 'desc' ? -1 : 1));
-      }
-      if (this.rowLimit !== null) records = records.slice(0, this.rowLimit);
-      return new QuerySnapshot(records.map((record) => new DocumentSnapshot(record.id, record.data)));
-    }
-    const rows = [];
-    const pageSize = 1000;
-    for (let from = 0; ; from += pageSize) {
-      const { data, error } = await supabase.from('school_records')
-        .select('id,data')
-        .eq('school_id', this.schoolId)
-        .eq('collection', this.collectionName)
-        .order('id', { ascending: true })
-        .range(from, from + pageSize - 1);
-      throwIfError(error);
-      rows.push(...(data || []));
-      if (!data || data.length < pageSize) break;
-    }
-
-    let records = rows.map((row) => ({ id: row.id, data: row.data || {} }));
+    let records = await relationalRecords(this.schoolId, this.collectionName);
     records = records.filter((record) => this.filters.every(({ field, operator, value }) => {
       const result = compare(record.data?.[field], value);
       if (operator === '==') return result === 0;
@@ -735,87 +771,44 @@ class WriteBatch {
       groups.get(key).push(operation);
     }
 
-    const coreRelationsToSync = new Map();
+    const relationsToSync = new Map();
     for (const operations of groups.values()) {
       const first = operations[0].ref;
       const ids = [...new Set(operations.map(({ ref }) => ref.id))];
       const needsExisting = operations.some((operation) => operation.kind === 'set' && operation.merge);
       const existing = new Map();
-      if (hasCoreTable(first.collectionName)) {
-        if (needsExisting) {
-          const rows = await relationalRecords(first.schoolId, first.collectionName, ids);
-          for (const row of rows) existing.set(row.id, row.data || {});
-        }
-
-        const creates = operations.filter((operation) => operation.kind === 'create');
-        if (creates.length) {
-          await writeCoreRecords(first.schoolId, first.collectionName, creates.map(({ ref, value }) => ({
-            id: ref.id,
-            data: jsonSafe(value),
-          })), { ignoreDuplicates: true, syncRelations: false });
-        }
-
-        const sets = operations.filter((operation) => operation.kind === 'set');
-        if (sets.length) {
-          await writeCoreRecords(first.schoolId, first.collectionName, sets.map(({ ref, value, merge }) => ({
-            id: ref.id,
-            data: merge ? { ...(existing.get(ref.id) || {}), ...jsonSafe(value) } : jsonSafe(value),
-          })), { syncRelations: false });
-        }
-
-        const deletes = operations.filter((operation) => operation.kind === 'delete');
-        if (deletes.length) await deleteCoreRecords(first.schoolId, first.collectionName, deletes.map(({ ref }) => ref.id));
-        coreRelationsToSync.set(`${first.schoolId}\u0000${first.collectionName}`, {
-          schoolId: first.schoolId,
-          collection: first.collectionName,
-          ids,
-        });
-        continue;
-      }
-
       if (needsExisting) {
-        const { data, error } = await supabase.from('school_records')
-          .select('id,data')
-          .eq('school_id', first.schoolId)
-          .eq('collection', first.collectionName)
-          .in('id', ids);
-        throwIfError(error);
-        for (const row of data || []) existing.set(row.id, row.data || {});
+        const rows = await relationalRecords(first.schoolId, first.collectionName, ids);
+        for (const row of rows) existing.set(row.id, row.data || {});
       }
 
       const creates = operations.filter((operation) => operation.kind === 'create');
       if (creates.length) {
-        const { error } = await supabase.from('school_records').upsert(creates.map(({ ref, value }) => ({
-          school_id: ref.schoolId,
-          collection: ref.collectionName,
+        await writeCoreRecords(first.schoolId, first.collectionName, creates.map(({ ref, value }) => ({
           id: ref.id,
-          data: jsonSafe(value),
-        })), { onConflict: 'school_id,collection,id', ignoreDuplicates: true });
-        throwIfError(error);
+          data: value,
+        })), { ignoreDuplicates: true, syncRelations: false });
       }
 
       const sets = operations.filter((operation) => operation.kind === 'set');
       if (sets.length) {
-        const { error } = await supabase.from('school_records').upsert(sets.map(({ ref, value, merge }) => ({
-          school_id: ref.schoolId,
-          collection: ref.collectionName,
+        await writeCoreRecords(first.schoolId, first.collectionName, sets.map(({ ref, value, merge }) => ({
           id: ref.id,
           data: merge ? { ...(existing.get(ref.id) || {}), ...jsonSafe(value) } : jsonSafe(value),
-          updated_at: new Date().toISOString(),
-        })), { onConflict: 'school_id,collection,id' });
-        throwIfError(error);
+        })), { syncRelations: false });
       }
 
       const deletes = operations.filter((operation) => operation.kind === 'delete');
       if (deletes.length) {
-        const { error } = await supabase.from('school_records').delete()
-          .eq('school_id', first.schoolId)
-          .eq('collection', first.collectionName)
-          .in('id', deletes.map(({ ref }) => ref.id));
-        throwIfError(error);
+        await deleteCoreRecords(first.schoolId, first.collectionName, deletes.map(({ ref }) => ref.id));
       }
+      relationsToSync.set(`${first.schoolId}\u0000${first.collectionName}`, {
+        schoolId: first.schoolId,
+        collection: first.collectionName,
+        ids,
+      });
     }
-    for (const { schoolId, collection, ids } of coreRelationsToSync.values()) {
+    for (const { schoolId, collection, ids } of relationsToSync.values()) {
       const records = await relationalRecords(schoolId, collection, ids);
       await syncCoreRelations(schoolId, collection, records);
     }
@@ -836,8 +829,10 @@ class Database {
   async healthCheck() {
     const { error } = await supabase.from('schools').select('id').limit(1);
     throwIfError(error);
-    const { error: schemaError } = await supabase.from('pengguna').select('id').limit(1);
-    throwIfError(schemaError);
+    for (const table of new Set(Object.values(coreTables))) {
+      const { error: schemaError } = await supabase.from(table).select('id').limit(1);
+      throwIfError(schemaError);
+    }
     return true;
   }
 }
