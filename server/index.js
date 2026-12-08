@@ -465,6 +465,58 @@ app.post('/api/members/:id/account', async (req, res, next) => {
 
 app.get('/api/classes', async (req, res, next) => {
   try {
+    const statsFor = cleanString(req.query.statsFor, 100);
+    if (statsFor) {
+      const classSnapshot = await schoolRef(req, 'classes').doc(statsFor).get();
+      if (!classSnapshot.exists) return res.status(404).json({ error: 'Kelas tidak ditemukan.' });
+
+      const [membersSnap, attendanceSnap, gradesSnap, paymentsSnap] = await Promise.all([
+        schoolRef(req, 'members').where('classId', '==', statsFor).get(),
+        schoolRef(req, 'attendance').where('classId', '==', statsFor).get(),
+        schoolRef(req, 'grades').where('classId', '==', statsFor).get(),
+        schoolRef(req, 'payments').where('classId', '==', statsFor).get(),
+      ]);
+
+      const students = membersSnap.docs.map(asRecord).filter((member) => member.role === 'student' && member.status !== 'inactive');
+      const today = new Date();
+      today.setUTCHours(0, 0, 0, 0);
+      const periodStart = new Date(today);
+      periodStart.setUTCDate(periodStart.getUTCDate() - 29);
+      const periodStartDate = periodStart.toISOString().slice(0, 10);
+      const periodEndDate = today.toISOString().slice(0, 10);
+      const recentAttendance = attendanceSnap.docs.map(asRecord).filter((entry) => (
+        typeof entry.date === 'string' && entry.date >= periodStartDate && entry.date <= periodEndDate
+      ));
+      const presentCount = recentAttendance.filter((entry) => entry.status === 'hadir').length;
+
+      const grades = gradesSnap.docs.map(asRecord).map((grade) => ({
+        score: Number(grade.score),
+        maxScore: Number(grade.maxScore || 100),
+      })).filter((grade) => Number.isFinite(grade.score) && grade.score >= 0 && Number.isFinite(grade.maxScore) && grade.maxScore > 0);
+      const averagePercent = grades.length
+        ? Math.round(grades.reduce((total, grade) => total + (grade.score / grade.maxScore * 100), 0) / grades.length)
+        : null;
+
+      const payments = paymentsSnap.docs.map(asRecord);
+      const paidPayments = payments.filter((payment) => payment.status === 'lunas');
+      const paidAmount = paidPayments.reduce((total, payment) => total + (Number.isFinite(Number(payment.amount)) ? Number(payment.amount) : 0), 0);
+
+      return res.json({
+        class: asRecord(classSnapshot),
+        stats: {
+          studentCount: students.length,
+          attendance: {
+            periodDays: 30,
+            recordCount: recentAttendance.length,
+            presentCount,
+            rate: recentAttendance.length ? Math.round((presentCount / recentAttendance.length) * 100) : null,
+          },
+          grades: { count: grades.length, averagePercent },
+          payments: { transactionCount: payments.length, paidCount: paidPayments.length, paidAmount },
+        },
+      });
+    }
+
     const [classesSnap, studentsSnap] = await Promise.all([
       schoolRef(req, 'classes').orderBy('name').get(),
       schoolRef(req, 'members').where('role', '==', 'student').get(),

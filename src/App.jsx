@@ -13,7 +13,7 @@ import {
 import { onAuthStateChanged, signInWithEmailAndPassword, signOut } from 'firebase/auth';
 import { auth } from './lib/firebaseClient';
 import { apiRequest } from './services/api';
-import { BackupPanel, ClassManagementView, ManagementWorkspace } from './AdminFeatures.jsx';
+import { BackupPanel, ClassManagementView, ClassStatsDialog, ManagementWorkspace } from './AdminFeatures.jsx';
 import DashboardCalendar from './components/DashboardCalendar.jsx';
 import TableSkeleton from './components/TableSkeleton.jsx';
 import LoadingStatus from './components/LoadingStatus.jsx';
@@ -81,6 +81,8 @@ function App() {
     const [pageError, setPageError] = useState('');
     const [notice, setNotice] = useState('');
     const [dialog, setDialog] = useState(null);
+    const [classStatsDialog, setClassStatsDialog] = useState(null);
+    const classStatsRequestRef = useRef(0);
     const [accountSetupLink, setAccountSetupLink] = useState('');
     const [searchQuery, setSearchQuery] = useState('');
     const useDemoCredentials = import.meta.env.DEV && import.meta.env.VITE_USE_FIREBASE_EMULATORS === 'true';
@@ -365,6 +367,22 @@ function App() {
 
     const openDialog = (type, record = null, initialValues = {}) => setDialog({ type, record, initialValues });
 
+    const openClassStats = async (record) => {
+        const requestId = ++classStatsRequestRef.current;
+        setClassStatsDialog({ record, stats: null, loading: true, error: '' });
+        try {
+            const result = await apiRequest(`/classes?statsFor=${encodeURIComponent(record.id)}`);
+            if (requestId === classStatsRequestRef.current) setClassStatsDialog({ record, stats: result.stats, loading: false, error: '' });
+        } catch (error) {
+            if (requestId === classStatsRequestRef.current) setClassStatsDialog({ record, stats: null, loading: false, error: error.message || 'Statistik kelas belum dapat dimuat.' });
+        }
+    };
+
+    const closeClassStats = () => {
+        classStatsRequestRef.current += 1;
+        setClassStatsDialog(null);
+    };
+
     const toggleMemberStatus = async (member) => {
         const status = member.status === 'inactive' ? 'active' : 'inactive';
         try {
@@ -527,7 +545,7 @@ function App() {
                     <div className="workspace-view">
                         {activePage === 'dashboard' && <DashboardView data={dashboard} calendarEvents={pageData.calendarEvents || []} focusedEventId={focusedEventId} loading={loading} onNavigate={navigateTo} onAdd={openDialog} onFocusEvent={(event) => { setFocusedEventId(event.id); document.getElementById('dashboard-calendar-title')?.scrollIntoView({ behavior: 'smooth', block: 'start' }); }} />}
                         {activePage === 'members' && <MembersView rows={pageData.members || []} classes={pageData.classes || []} loading={loading} query={searchQuery} setQuery={setSearchQuery} onEdit={(record) => openDialog('member', record)} onToggleStatus={toggleMemberStatus} onCreateAccess={createMemberAccess} />}
-                        {activePage === 'classes' && <ClassManagementView rows={pageData.classes || []} students={pageData.students || []} loading={loading} onEdit={(record) => openDialog('class', record)} onManageStudents={() => { setSearchQuery(''); navigateTo('members'); }} />}
+                        {activePage === 'classes' && <ClassManagementView rows={pageData.classes || []} students={pageData.students || []} loading={loading} onEdit={(record) => openDialog('class', record)} onManageStudents={() => { setSearchQuery(''); navigateTo('members'); }} onViewStats={openClassStats} />}
                         {activePage === 'attendance' && <AttendanceView rows={pageData.attendance || []} students={pageData.students || []} classes={pageData.classes || []} loading={loading} onRecord={() => openDialog('attendance')} onEdit={(record) => openDialog('attendance', record)} />}
                         {activePage === 'payments' && <PaymentsView rows={pageData.payments || []} classes={pageData.classes || []} loading={loading} onEdit={(record) => openDialog('payment', record)} />}
                         {activePage === 'events' && <ManagementWorkspace variant="academic" data={pageData} loading={loading} school={school} onAdd={openDialog} onEdit={(type, record) => openDialog(type, record)} onSaveSchool={saveSchoolSettings} />}
@@ -541,6 +559,7 @@ function App() {
             </main>
 
             {dialog && <RecordDialog type={dialog.type} record={dialog.record} initialValues={dialog.initialValues} students={pageData.students || []} classes={pageData.classes || dashboard?.classes || []} teachers={pageData.teachers || pageData.members?.filter((item) => item.role === 'teacher') || []} subjects={pageData.subjects || []} school={school} onClose={() => setDialog(null)} onSubmit={handleSave} />}
+            {classStatsDialog && <ClassStatsDialog key={classStatsDialog.record.id} record={classStatsDialog.record} stats={classStatsDialog.stats} loading={classStatsDialog.loading} error={classStatsDialog.error} onClose={closeClassStats} onRetry={() => openClassStats(classStatsDialog.record)} />}
             {accountSetupLink && <AccountSetupDialog link={accountSetupLink} onClose={() => setAccountSetupLink('')} />}
             {notice && <div className="toast" role="status"><span className="toast-check"><Check size={15} /></span>{notice}<button aria-label="Tutup pesan" onClick={() => setNotice('')}><X size={15} /></button></div>}
         </div>

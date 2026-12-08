@@ -442,6 +442,35 @@ td > strong { color: var(--text-strong); font-weight: 720; }
 .class-card-mint .class-card-icon { color: var(--mint-ink); background: var(--mint); }
 .class-card-peach .class-card-icon { color: var(--peach-ink); background: var(--peach); }
 .class-card-blue .class-card-icon { color: var(--blue-ink); background: var(--blue-soft); }
+.class-card-actions { display: grid; gap: 8px; padding-top: 12px; margin-top: 13px; border-top: 1px solid var(--line-soft); }
+.class-card-actions .class-assign-link { justify-content: space-between; min-height: 34px; padding: 0 2px; margin: 0; }
+.class-card-actions .class-assign-link:focus-visible { outline: 2px solid var(--focus); outline-offset: 3px; border-radius: 5px; }
+.class-stats-action > span { display: inline-flex; align-items: center; gap: 7px; }
+.class-stats-action > span svg { color: var(--mint-ink); }
+.class-stats-dialog { width: min(100% - 32px, 760px); max-height: min(90dvh, 820px); overscroll-behavior: contain; }
+.class-stats-heading h1 { margin: 0; color: var(--text-strong); font-size: 21px; font-weight: 820; letter-spacing: -.04em; }
+.class-stats-heading .dialog-icon { border-radius: 50%; }
+.class-stats-content { display: grid; gap: 15px; padding: 18px 21px 16px; }
+.class-stats-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.class-stat-card { display: grid; align-content: start; gap: 10px; min-width: 0; min-height: 136px; padding: 16px; border: 1px solid var(--line); border-radius: 18px; background: var(--surface-muted); }
+.class-stat-heading { display: flex; align-items: center; gap: 9px; min-width: 0; }
+.class-stat-icon { display: grid; place-items: center; flex: 0 0 34px; width: 34px; height: 34px; border-radius: 50%; color: var(--plum-strong); background: var(--plum-soft); }
+.class-stat-card:nth-child(even) .class-stat-icon { color: var(--mint-ink); background: var(--mint); }
+.class-stat-heading h2 { min-width: 0; margin: 0; color: var(--text-soft); font-size: 12px; font-weight: 740; }
+.class-stat-card > strong { overflow: hidden; color: var(--text-strong); font-size: clamp(22px, 4vw, 30px); font-weight: 830; letter-spacing: -.05em; text-overflow: ellipsis; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.class-stat-card > p { margin: 0; color: var(--text-muted); font-size: 11px; line-height: 1.5; }
+.class-stats-note { padding: 12px 14px; margin: 0; border-radius: 13px; color: var(--text-muted); background: var(--surface-muted); font-size: 11px; line-height: 1.55; }
+.class-stats-loading { display: grid; place-items: center; min-height: 180px; color: var(--text-soft); }
+.class-stats-error { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 14px; border: 1px solid color-mix(in srgb, var(--red) 26%, var(--line)); border-radius: 14px; color: var(--red); background: color-mix(in srgb, var(--red) 8%, var(--surface)); font-size: 12px; }
+.class-stats-actions { padding: 12px 21px 20px; margin: 0; }
+dialog:modal { overscroll-behavior: contain; }
+dialog::backdrop { overflow: hidden; overscroll-behavior: contain; }
+@media (max-width: 540px) {
+  .class-stats-grid { grid-template-columns: minmax(0, 1fr); }
+  .class-stats-content { padding: 15px; }
+  .class-stats-actions { padding: 10px 15px 15px; }
+  .class-stats-error { align-items: flex-start; flex-direction: column; }
+}
 
 .content-stack { display: grid; gap: 16px; }
 .attendance-metrics { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 13px; }
