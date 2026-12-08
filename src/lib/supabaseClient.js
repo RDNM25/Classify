@@ -1,7 +1,9 @@
 import { createClient } from '@supabase/supabase-js';
 
-const supabaseUrl = import.meta.env.VITE_SUPABASE_URL || '';
-const publishableKey = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY || '';
+// These are public client values. Keep production functional even if a Vercel
+// build is missing its VITE_* variables; local development still uses .env.local.
+const supabaseUrl = import.meta.env.VITE_SUPABASE_URL || (import.meta.env.PROD ? 'https://dfgtgyzuxzbfctnuirnx.supabase.co' : '');
+const publishableKey = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY || (import.meta.env.PROD ? 'sb_publishable_ep6lJAFAow7CfqMDJEkddA_8ReHDX2q' : '');
 
 export const supabase = supabaseUrl && publishableKey
   ? createClient(supabaseUrl, publishableKey, {
