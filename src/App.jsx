@@ -3,7 +3,7 @@ import {
     ArrowDownLeft, ArrowDownRight, ArrowRight, Bell, BookOpen, CalendarDays, Check,
     ChevronDown, ChevronRight, CircleHelp, Clock3, ClipboardList, Download,
     LayoutDashboard, LogOut, Menu, Monitor, Moon,
-    Plus, Search, Settings2, ShieldCheck, Sun, Users, Wallet, X,
+    PanelLeftClose, PanelLeftOpen, Plus, Search, Settings2, ShieldCheck, Sun, Users, Wallet, X,
 } from 'lucide-react';
 import { onAuthStateChanged, signInWithEmailAndPassword, signOut } from 'firebase/auth';
 import { auth } from './lib/firebaseClient';
@@ -56,6 +56,14 @@ function App() {
     const [systemDarkMode, setSystemDarkMode] = useState(() => window.matchMedia?.('(prefers-color-scheme: dark)').matches ?? false);
     const darkMode = themeMode === 'dark' || (themeMode === 'system' && systemDarkMode);
     const [mobileNavOpen, setMobileNavOpen] = useState(false);
+    const [isMobileViewport, setIsMobileViewport] = useState(() => window.matchMedia?.('(max-width: 760px)').matches ?? false);
+    const [sidebarExpanded, setSidebarExpanded] = useState(() => localStorage.getItem('classify-sidebar-mode') !== 'collapsed');
+    const [sidebarMenuQuery, setSidebarMenuQuery] = useState('');
+    const sidebarSearchRef = useRef(null);
+    const sidebarRef = useRef(null);
+    const sidebarCloseRef = useRef(null);
+    const mobileMenuButtonRef = useRef(null);
+    const mobileDrawerWasOpenRef = useRef(false);
     const [connection, setConnection] = useState('checking');
     const [school, setSchool] = useState(null);
     const [dashboard, setDashboard] = useState(null);
@@ -82,6 +90,27 @@ function App() {
     }, []);
 
     useEffect(() => {
+        const media = window.matchMedia?.('(max-width: 760px)');
+        if (!media) return undefined;
+        const updateViewport = () => {
+            setIsMobileViewport(media.matches);
+            if (!media.matches) setMobileNavOpen(false);
+        };
+        media.addEventListener?.('change', updateViewport);
+        return () => media.removeEventListener?.('change', updateViewport);
+    }, []);
+
+    useEffect(() => {
+        const drawerIsOpen = isMobileViewport && mobileNavOpen;
+        if (drawerIsOpen) {
+            window.requestAnimationFrame(() => sidebarCloseRef.current?.focus());
+        } else if (mobileDrawerWasOpenRef.current && mobileMenuButtonRef.current?.getClientRects().length) {
+            mobileMenuButtonRef.current.focus();
+        }
+        mobileDrawerWasOpenRef.current = drawerIsOpen;
+    }, [isMobileViewport, mobileNavOpen]);
+
+    useEffect(() => {
         const syncThemeFromAnotherTab = (event) => {
             if (event.key === 'classify-theme' && ['light', 'dark', 'system'].includes(event.newValue)) {
                 setThemeMode(event.newValue);
@@ -98,6 +127,10 @@ function App() {
         localStorage.setItem('classify-theme', themeMode);
         localStorage.setItem('tugasnih-theme', darkMode ? 'dark' : 'light');
     }, [darkMode, themeMode]);
+
+    useEffect(() => {
+        localStorage.setItem('classify-sidebar-mode', sidebarExpanded ? 'expanded' : 'collapsed');
+    }, [sidebarExpanded]);
 
     useEffect(() => onAuthStateChanged(auth, setUser), []);
 
@@ -305,15 +338,54 @@ function App() {
     if (!user) return <LoginScreen email={loginEmail} setEmail={setLoginEmail} password={loginPassword} setPassword={setLoginPassword} onSubmit={handleLogin} error={loginError} busy={loginBusy} darkMode={darkMode} onToggleTheme={() => setThemeMode(darkMode ? 'light' : 'dark')} />;
 
     const titleForHeader = school?.name || 'SMA Cendekia Nusantara';
+    const normalizedSidebarQuery = sidebarMenuQuery.trim().toLocaleLowerCase('id-ID');
+    const visibleNavigation = navigation.filter((item) => `${item.label} ${item.group}`.toLocaleLowerCase('id-ID').includes(normalizedSidebarQuery));
+    const showSettingsLink = !normalizedSidebarQuery || 'pengaturan'.includes(normalizedSidebarQuery);
+    const hasSidebarResults = visibleNavigation.length > 0 || showSettingsLink;
+    const revealSidebarSearch = () => {
+        setSidebarExpanded(true);
+        window.requestAnimationFrame(() => sidebarSearchRef.current?.focus());
+    };
+    const handleSidebarKeyDown = (event) => {
+        if (!isMobileViewport || !mobileNavOpen) return;
+        if (event.key === 'Escape') {
+            event.preventDefault();
+            setMobileNavOpen(false);
+            return;
+        }
+        if (event.key !== 'Tab') return;
+
+        const focusable = [...(sidebarRef.current?.querySelectorAll('button:not(:disabled), input:not(:disabled), select:not(:disabled), textarea:not(:disabled), a[href]') || [])]
+            .filter((element) => element.getClientRects().length > 0);
+        if (!focusable.length) {
+            event.preventDefault();
+            return;
+        }
+        const first = focusable[0];
+        const last = focusable[focusable.length - 1];
+        if (!sidebarRef.current?.contains(document.activeElement)) {
+            event.preventDefault();
+            first.focus();
+        } else if (event.shiftKey && document.activeElement === first) {
+            event.preventDefault();
+            last.focus();
+        } else if (!event.shiftKey && document.activeElement === last) {
+            event.preventDefault();
+            first.focus();
+        }
+    };
 
     return (
-        <div className="app-shell">
-            {mobileNavOpen && <button className="mobile-scrim" aria-label="Tutup menu" onClick={() => setMobileNavOpen(false)} />}
-            <aside className={`sidebar ${mobileNavOpen ? 'is-open' : ''}`} aria-label="Navigasi utama">
+        <div className={`app-shell ${sidebarExpanded ? 'sidebar-expanded' : 'sidebar-collapsed'}`}>
+            {mobileNavOpen && isMobileViewport && <button type="button" className="mobile-scrim" aria-label="Tutup menu" onClick={() => setMobileNavOpen(false)} />}
+            <aside ref={sidebarRef} id="classify-sidebar" className={`sidebar ${sidebarExpanded ? 'is-expanded' : 'is-collapsed'} ${mobileNavOpen && isMobileViewport ? 'is-open' : ''}`} aria-label="Navigasi utama" role={mobileNavOpen && isMobileViewport ? 'dialog' : undefined} aria-modal={mobileNavOpen && isMobileViewport ? 'true' : undefined} onKeyDown={handleSidebarKeyDown}>
                 <div className="brand-lockup">
                     <span className="brand-mark"><ClassifyMark /></span>
                     <span className="brand-name">Classify<small>PORTAL SEKOLAH</small></span>
-                    <button className="icon-button sidebar-close" aria-label="Tutup navigasi" onClick={() => setMobileNavOpen(false)}><X size={18} /></button>
+                    <button type="button" className="icon-button sidebar-toggle" aria-label={sidebarExpanded ? 'Ciutkan navigasi' : 'Perluas navigasi'} aria-expanded={sidebarExpanded} aria-controls="classify-sidebar-navigation" title={sidebarExpanded ? 'Ciutkan navigasi' : 'Perluas navigasi'} onClick={() => setSidebarExpanded((expanded) => !expanded)}>
+                        {sidebarExpanded ? <PanelLeftClose size={18} aria-hidden="true" /> : <PanelLeftOpen size={18} aria-hidden="true" />}
+                    </button>
+                    <button ref={sidebarCloseRef} type="button" className="icon-button sidebar-close" aria-label="Tutup navigasi" onClick={() => setMobileNavOpen(false)}><X size={18} aria-hidden="true" /></button>
                 </div>
 
                 <button className="school-switcher" aria-label={`Sekolah aktif: ${titleForHeader}`}>
@@ -322,42 +394,53 @@ function App() {
                     <ChevronDown size={15} />
                 </button>
 
-                {['Menu utama', 'Operasional'].map((group) => (
-                    <div className="nav-group" key={group}>
-                        <p className="nav-heading">{group}</p>
-                        <nav>
-                            {navigation.filter((item) => item.group === group).map(({ id, label, icon: Icon }) => (
-                                <button key={id} className={`nav-link ${activePage === id ? 'active' : ''}`} onClick={() => { setActivePage(id); setMobileNavOpen(false); }} aria-current={activePage === id ? 'page' : undefined}>
-                                    <Icon size={18} strokeWidth={1.9} /><span>{label}</span>
-                                    {id === 'attendance' && <span className="nav-dot" />}
-                                </button>
-                            ))}
-                        </nav>
-                    </div>
-                ))}
+                <div className="sidebar-nav-content" id="classify-sidebar-navigation">
+                    <label className="sidebar-search-field">
+                        <Search size={17} aria-hidden="true" />
+                        <span className="sr-only">Cari menu</span>
+                        <input ref={sidebarSearchRef} type="search" value={sidebarMenuQuery} onChange={(event) => setSidebarMenuQuery(event.target.value)} placeholder="Cari menu" />
+                    </label>
+                    <button type="button" className="icon-button sidebar-search-compact" aria-label="Cari menu" title="Cari menu" onClick={revealSidebarSearch}>
+                        <Search size={18} aria-hidden="true" />
+                    </button>
+                    {['Menu utama', 'Operasional'].map((group) => {
+                        const items = visibleNavigation.filter((item) => item.group === group);
+                        if (!items.length) return null;
+                        return <div className="nav-group" key={group}>
+                            <p className="nav-heading"><span className={`nav-group-dot ${group === 'Menu utama' ? 'nav-group-dot-plum' : 'nav-group-dot-mint'}`} aria-hidden="true" /><span>{group}</span></p>
+                            <nav aria-label={`Navigasi ${group.toLocaleLowerCase('id-ID')}`}>
+                                {items.map(({ id, label, icon: Icon }) => (
+                                    <button type="button" key={id} className={`nav-link ${activePage === id ? 'active' : ''}`} onClick={() => { setActivePage(id); setMobileNavOpen(false); setSidebarMenuQuery(''); }} aria-label={!sidebarExpanded ? label : undefined} title={!sidebarExpanded ? label : undefined} aria-current={activePage === id ? 'page' : undefined}>
+                                        <Icon size={18} strokeWidth={1.9} aria-hidden="true" /><span>{label}</span>
+                                        {id === 'attendance' && <span className="nav-dot" aria-hidden="true" />}
+                                    </button>
+                                ))}
+                            </nav>
+                        </div>;
+                    })}
+                    {!hasSidebarResults && <p className="nav-empty">Menu tidak ditemukan.</p>}
+                </div>
 
                 <div className="sidebar-bottom">
-                    <div className="help-card">
-                        <span className="help-icon"><CircleHelp size={17} /></span>
-                        <strong>Butuh bantuan?</strong>
-                        <span>Tim kami siap membantu.</span>
-                        <button onClick={() => setNotice('Hubungi administrator sekolah untuk mendapatkan bantuan.')}>Hubungi kami <ArrowRight size={14} /></button>
-                    </div>
-                    <button className={`nav-link ${activePage === 'settings' ? 'active' : ''}`} onClick={() => { setActivePage('settings'); setMobileNavOpen(false); }} aria-current={activePage === 'settings' ? 'page' : undefined}>
-                        <Settings2 size={18} strokeWidth={1.9} /><span>Pengaturan</span>
+                    <button type="button" className="help-card" aria-label={!sidebarExpanded ? 'Butuh bantuan?' : undefined} title={!sidebarExpanded ? 'Butuh bantuan?' : undefined} onClick={() => setNotice('Hubungi administrator sekolah untuk mendapatkan bantuan.')}>
+                        <span className="help-icon"><CircleHelp size={17} aria-hidden="true" /></span>
+                        <span className="help-copy"><strong>Butuh bantuan?</strong><span>Tim kami siap membantu.</span><span className="help-cta">Hubungi kami <ArrowRight size={14} aria-hidden="true" /></span></span>
                     </button>
-                    <button className="account-row" onClick={handleLogout} title="Keluar dari akun demo">
+                    {showSettingsLink && <button type="button" className={`nav-link settings-nav-link ${activePage === 'settings' ? 'active' : ''}`} onClick={() => { setActivePage('settings'); setMobileNavOpen(false); setSidebarMenuQuery(''); }} aria-label={!sidebarExpanded ? 'Pengaturan' : undefined} title={!sidebarExpanded ? 'Pengaturan' : undefined} aria-current={activePage === 'settings' ? 'page' : undefined}>
+                        <Settings2 size={18} strokeWidth={1.9} aria-hidden="true" /><span>Pengaturan</span>
+                    </button>}
+                    <button type="button" className="account-row" onClick={handleLogout} title={`Keluar dari akun ${user?.displayName || 'Admin Demo'}`}>
                         <span className="avatar avatar-user">{initials(user?.displayName || user?.email || 'Admin Demo')}</span>
                         <span><strong>{user?.displayName || 'Admin Demo'}</strong><small>Admin sekolah</small></span>
-                        <LogOut size={16} />
+                        <LogOut size={16} aria-hidden="true" /><span className="sr-only">Keluar</span>
                     </button>
                 </div>
             </aside>
 
-            <main className="main-area">
+            <main className="main-area" inert={isMobileViewport && mobileNavOpen}>
                 <header className="topbar">
                     <div className="topbar-start">
-                        <button className="icon-button mobile-menu" aria-label="Buka navigasi" onClick={() => setMobileNavOpen(true)}><Menu size={20} /></button>
+                        <button ref={mobileMenuButtonRef} type="button" className="icon-button mobile-menu" aria-label="Buka navigasi" aria-controls="classify-sidebar" aria-expanded={mobileNavOpen} onClick={() => setMobileNavOpen(true)}><Menu size={20} aria-hidden="true" /></button>
                         <div className="breadcrumbs"><span>Portal sekolah</span><ChevronRight size={14} /><strong>{currentTitle}</strong></div>
                     </div>
                     <div className="topbar-actions">
