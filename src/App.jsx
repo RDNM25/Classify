@@ -1,4 +1,5 @@
 import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react';
+import { flushSync } from 'react-dom';
 import {
     ArrowDownLeft, ArrowDownRight, ArrowRight, Bell, BookOpen, CalendarDays, Check,
     ChevronDown, ChevronRight, CircleHelp, Clock3, ClipboardList, Download,
@@ -61,6 +62,7 @@ function App() {
     const [sidebarMenuQuery, setSidebarMenuQuery] = useState('');
     const sidebarSearchRef = useRef(null);
     const sidebarRef = useRef(null);
+    const pageTitleRef = useRef(null);
     const sidebarCloseRef = useRef(null);
     const mobileMenuButtonRef = useRef(null);
     const mobileDrawerWasOpenRef = useRef(false);
@@ -225,6 +227,37 @@ function App() {
 
     const currentTitle = pageMeta[activePage]?.title || 'Ringkasan sekolah';
     const currentDescription = pageMeta[activePage]?.description || '';
+
+    const navigateTo = (page) => {
+        const update = () => flushSync(() => {
+            setActivePage(page);
+            setMobileNavOpen(false);
+            setSidebarMenuQuery('');
+        });
+        if (page === activePage) {
+            setMobileNavOpen(false);
+            setSidebarMenuQuery('');
+            return;
+        }
+
+        const prefersReducedMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+        if (typeof document.startViewTransition === 'function' && !prefersReducedMotion) {
+            try {
+                const transition = document.startViewTransition(update);
+                transition.finished
+                    .then(() => pageTitleRef.current?.focus({ preventScroll: true }))
+                    .catch(() => {});
+                return;
+            } catch {
+                // A browser can decline a transition while another one is settling.
+            }
+        }
+
+        setActivePage(page);
+        setMobileNavOpen(false);
+        setSidebarMenuQuery('');
+        window.requestAnimationFrame(() => pageTitleRef.current?.focus({ preventScroll: true }));
+    };
 
     const handleLogin = async (event) => {
         event.preventDefault();
@@ -410,7 +443,7 @@ function App() {
                             <p className="nav-heading"><span className={`nav-group-dot ${group === 'Menu utama' ? 'nav-group-dot-plum' : 'nav-group-dot-mint'}`} aria-hidden="true" /><span>{group}</span></p>
                             <nav aria-label={`Navigasi ${group.toLocaleLowerCase('id-ID')}`}>
                                 {items.map(({ id, label, icon: Icon }) => (
-                                    <button type="button" key={id} className={`nav-link ${activePage === id ? 'active' : ''}`} onClick={() => { setActivePage(id); setMobileNavOpen(false); setSidebarMenuQuery(''); }} aria-label={!sidebarExpanded ? label : undefined} title={!sidebarExpanded ? label : undefined} aria-current={activePage === id ? 'page' : undefined}>
+                                    <button type="button" key={id} className={`nav-link ${activePage === id ? 'active' : ''}`} onClick={() => navigateTo(id)} aria-label={!sidebarExpanded ? label : undefined} title={!sidebarExpanded ? label : undefined} aria-current={activePage === id ? 'page' : undefined}>
                                         <Icon size={18} strokeWidth={1.9} aria-hidden="true" /><span>{label}</span>
                                         {id === 'attendance' && <span className="nav-dot" aria-hidden="true" />}
                                     </button>
@@ -426,7 +459,7 @@ function App() {
                         <span className="help-icon"><CircleHelp size={17} aria-hidden="true" /></span>
                         <span className="help-copy"><strong>Butuh bantuan?</strong><span>Tim kami siap membantu.</span><span className="help-cta">Hubungi kami <ArrowRight size={14} aria-hidden="true" /></span></span>
                     </button>
-                    {showSettingsLink && <button type="button" className={`nav-link settings-nav-link ${activePage === 'settings' ? 'active' : ''}`} onClick={() => { setActivePage('settings'); setMobileNavOpen(false); setSidebarMenuQuery(''); }} aria-label={!sidebarExpanded ? 'Pengaturan' : undefined} title={!sidebarExpanded ? 'Pengaturan' : undefined} aria-current={activePage === 'settings' ? 'page' : undefined}>
+                    {showSettingsLink && <button type="button" className={`nav-link settings-nav-link ${activePage === 'settings' ? 'active' : ''}`} onClick={() => navigateTo('settings')} aria-label={!sidebarExpanded ? 'Pengaturan' : undefined} title={!sidebarExpanded ? 'Pengaturan' : undefined} aria-current={activePage === 'settings' ? 'page' : undefined}>
                         <Settings2 size={18} strokeWidth={1.9} aria-hidden="true" /><span>Pengaturan</span>
                     </button>}
                     <button type="button" className="account-row" onClick={handleLogout} title={`Keluar dari akun ${user?.displayName || 'Admin Demo'}`}>
@@ -446,7 +479,7 @@ function App() {
                     <div className="topbar-actions">
                         <span className={`connection-pill ${connection}`}><span className="status-light" />{connection === 'emulator' ? 'Firebase lokal' : connection === 'connected' ? 'Terhubung' : connection === 'offline' ? 'Tidak terhubung' : 'Menyambungkan'}</span>
                         <button className="icon-button theme-button" aria-label={darkMode ? 'Aktifkan mode terang' : 'Aktifkan mode gelap'} title={darkMode ? 'Mode gelap aktif' : 'Mode terang aktif'} onClick={() => setThemeMode(darkMode ? 'light' : 'dark')}>{darkMode ? <Sun size={18} /> : <Moon size={18} />}</button>
-                        <button className={`icon-button notification-button ${dashboard?.notificationCount ? 'has-notifications' : ''}`} aria-label={`Notifikasi${dashboard?.notificationCount ? `, ${dashboard.notificationCount} pengumuman` : ''}`} onClick={() => { setActivePage('events'); setNotice(dashboard?.notificationCount ? `${dashboard.notificationCount} pengumuman tersedia di kalender akademik.` : 'Belum ada pengumuman baru.'); }}><Bell size={18} />{dashboard?.notificationCount > 0 && <span className="notification-dot" />}</button>
+                        <button className={`icon-button notification-button ${dashboard?.notificationCount ? 'has-notifications' : ''}`} aria-label={`Notifikasi${dashboard?.notificationCount ? `, ${dashboard.notificationCount} pengumuman` : ''}`} onClick={() => { navigateTo('events'); setNotice(dashboard?.notificationCount ? `${dashboard.notificationCount} pengumuman tersedia di kalender akademik.` : 'Belum ada pengumuman baru.'); }}><Bell size={18} />{dashboard?.notificationCount > 0 && <span className="notification-dot" />}</button>
                         <span className="avatar avatar-user topbar-avatar" aria-label={user?.displayName || 'Admin sekolah'}>{initials(user?.displayName || user?.email || 'Admin')}</span>
                     </div>
                 </header>
@@ -454,7 +487,7 @@ function App() {
                 <div className="page-content">
                     <div className="page-heading-row">
                         <div>
-                            <h1>{activePage === 'dashboard' ? 'Selamat pagi, Alex' : currentTitle}</h1>
+                            <h1 ref={pageTitleRef} tabIndex="-1">{activePage === 'dashboard' ? 'Selamat pagi, Alex' : currentTitle}</h1>
                             <p>{activePage === 'dashboard' ? 'Ringkasan operasional sekolah hari ini.' : currentDescription}</p>
                         </div>
                         {activePage !== 'settings' && <div className="heading-actions">
@@ -466,15 +499,17 @@ function App() {
                     {connection === 'emulator' && <div className="demo-banner"><span className="demo-spark"><ShieldCheck size={16} /></span><span><strong>Mode demo aktif</strong> — Data tersimpan di Firebase Emulator pada perangkat ini.</span><button aria-label="Tutup informasi mode demo" onClick={(event) => event.currentTarget.parentElement.remove()}><X size={15} /></button></div>}
                     {pageError && <div className="error-banner" role="alert"><span>{pageError}</span><button className="text-button" onClick={loadCurrentPage}>Coba lagi</button></div>}
 
-                    {activePage === 'dashboard' && <DashboardView data={dashboard} calendarEvents={pageData.calendarEvents || []} loading={loading} onNavigate={setActivePage} onAdd={openDialog} />}
-                    {activePage === 'members' && <MembersView rows={pageData.members || []} classes={pageData.classes || []} loading={loading} query={searchQuery} setQuery={setSearchQuery} onEdit={(record) => openDialog('member', record)} onToggleStatus={toggleMemberStatus} onCreateAccess={createMemberAccess} />}
-                    {activePage === 'classes' && <ClassManagementView rows={pageData.classes || []} students={pageData.students || []} loading={loading} onEdit={(record) => openDialog('class', record)} onManageStudents={() => { setSearchQuery(''); setActivePage('members'); }} />}
-                    {activePage === 'attendance' && <AttendanceView rows={pageData.attendance || []} students={pageData.students || []} classes={pageData.classes || []} loading={loading} onRecord={() => openDialog('attendance')} onEdit={(record) => openDialog('attendance', record)} />}
-                    {activePage === 'payments' && <PaymentsView rows={pageData.payments || []} classes={pageData.classes || []} loading={loading} onAdd={() => openDialog('payment')} onEdit={(record) => openDialog('payment', record)} />}
-                    {activePage === 'events' && <ManagementWorkspace variant="academic" data={pageData} loading={loading} school={school} onAdd={openDialog} onEdit={(type, record) => openDialog(type, record)} onSaveSchool={saveSchoolSettings} />}
-                    {activePage === 'admin' && <ManagementWorkspace variant="admin" data={pageData} loading={loading} school={school} onAdd={openDialog} onEdit={(type, record) => openDialog(type, record)} onSaveSchool={saveSchoolSettings} />}
-                    {activePage === 'reports' && <ReportsView members={pageData.reportMembers || []} attendance={pageData.reportAttendance || []} payments={pageData.reportPayments || []} grades={pageData.reportGrades || []} events={pageData.reportEvents || []} assignments={pageData.reportAssignments || []} auditLogs={pageData.reportAuditLogs || []} summary={pageData.reportSummary} school={school} loading={loading} onBackup={downloadBackup} onRestore={restoreBackup} />}
-                    {activePage === 'settings' && <SettingsView user={user} themeMode={themeMode} onSetThemeMode={setThemeMode} connection={connection} onLogout={handleLogout} />}
+                    <div className="workspace-view">
+                        {activePage === 'dashboard' && <DashboardView data={dashboard} calendarEvents={pageData.calendarEvents || []} loading={loading} onNavigate={navigateTo} onAdd={openDialog} />}
+                        {activePage === 'members' && <MembersView rows={pageData.members || []} classes={pageData.classes || []} loading={loading} query={searchQuery} setQuery={setSearchQuery} onEdit={(record) => openDialog('member', record)} onToggleStatus={toggleMemberStatus} onCreateAccess={createMemberAccess} />}
+                        {activePage === 'classes' && <ClassManagementView rows={pageData.classes || []} students={pageData.students || []} loading={loading} onEdit={(record) => openDialog('class', record)} onManageStudents={() => { setSearchQuery(''); navigateTo('members'); }} />}
+                        {activePage === 'attendance' && <AttendanceView rows={pageData.attendance || []} students={pageData.students || []} classes={pageData.classes || []} loading={loading} onRecord={() => openDialog('attendance')} onEdit={(record) => openDialog('attendance', record)} />}
+                        {activePage === 'payments' && <PaymentsView rows={pageData.payments || []} classes={pageData.classes || []} loading={loading} onAdd={() => openDialog('payment')} onEdit={(record) => openDialog('payment', record)} />}
+                        {activePage === 'events' && <ManagementWorkspace variant="academic" data={pageData} loading={loading} school={school} onAdd={openDialog} onEdit={(type, record) => openDialog(type, record)} onSaveSchool={saveSchoolSettings} />}
+                        {activePage === 'admin' && <ManagementWorkspace variant="admin" data={pageData} loading={loading} school={school} onAdd={openDialog} onEdit={(type, record) => openDialog(type, record)} onSaveSchool={saveSchoolSettings} />}
+                        {activePage === 'reports' && <ReportsView members={pageData.reportMembers || []} attendance={pageData.reportAttendance || []} payments={pageData.reportPayments || []} grades={pageData.reportGrades || []} events={pageData.reportEvents || []} assignments={pageData.reportAssignments || []} auditLogs={pageData.reportAuditLogs || []} summary={pageData.reportSummary} school={school} loading={loading} onBackup={downloadBackup} onRestore={restoreBackup} />}
+                        {activePage === 'settings' && <SettingsView user={user} themeMode={themeMode} onSetThemeMode={setThemeMode} connection={connection} onLogout={handleLogout} />}
+                    </div>
 
                     <footer className="page-footer"><span>© 2026 Classify</span><span className="footer-links"><button onClick={() => setNotice('Panduan admin sekolah sedang disiapkan.')}>Panduan</button><button onClick={() => setNotice('Hubungi administrator sekolah untuk mendapatkan bantuan.')}>Bantuan</button><span className="footer-version">Versi prototipe</span></span></footer>
                 </div>
