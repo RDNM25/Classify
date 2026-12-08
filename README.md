@@ -35,6 +35,8 @@ Browser memakai Firebase Auth untuk login. API memverifikasi Firebase ID token d
 
 Row Level Security aktif pada tabel Supabase. Akses aplikasi berjalan melalui API server, bukan dengan memberikan secret key kepada browser. Endpoint API berada di `/api`; `/api/health` memeriksa koneksi database tanpa login.
 
+Diagram entitas dan relasi database tersedia di [DATABASE_ERD.md](DATABASE_ERD.md).
+
 Data demo disimpan di tabel relasional khusus pada tenant `demo-school`, termasuk pengguna, kelas, mata pelajaran, jadwal, tugas, nilai, kehadiran, pembayaran, agenda, seragam, dan piket.
 
 ## Vercel
