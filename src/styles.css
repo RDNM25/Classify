@@ -1132,7 +1132,7 @@ table td strong { color: var(--text-strong); }
   z-index: 0;
   inset-block: 0;
   inset-inline-start: 0;
-  width: calc(var(--sidebar-column) + 36px);
+  width: var(--sidebar-column);
   pointer-events: none;
   background:
     radial-gradient(ellipse at 12% 14%, color-mix(in srgb, var(--plum-soft) 84%, transparent), transparent 56%),
@@ -1140,7 +1140,7 @@ table td strong { color: var(--text-strong); }
     linear-gradient(155deg, color-mix(in srgb, var(--plum) 8%, transparent), transparent 76%);
   content: '';
 }
-.main-area { position: relative; z-index: 1; min-width: 0; }
+.main-area { position: relative; z-index: 1; min-width: 0; background: var(--page); }
 .sidebar {
   position: sticky;
   top: 12px;
@@ -1162,15 +1162,17 @@ table td strong { color: var(--text-strong); }
   -webkit-backdrop-filter: blur(22px) saturate(135%);
   transition: background-color 180ms ease, border-color 180ms ease;
 }
-.brand-lockup { align-items: center; gap: 10px; padding: 0 4px 20px; }
+.brand-lockup { flex: 0 0 auto; align-items: center; gap: 10px; padding: 0 4px 20px; }
 .sidebar-toggle { flex: 0 0 40px; width: 40px; height: 40px; margin-inline-start: auto; border-color: transparent; border-radius: 14px; background: color-mix(in srgb, var(--surface) 58%, transparent); }
-.school-switcher { min-height: 52px; padding: 8px; margin-bottom: 14px; border-radius: 17px; background: color-mix(in srgb, var(--surface) 62%, transparent); }
-.sidebar-nav-content { display: grid; align-content: start; gap: 10px; min-height: 0; }
+.school-switcher { flex: 0 0 auto; min-height: 52px; padding: 8px; margin-bottom: 14px; border-radius: 17px; background: color-mix(in srgb, var(--surface) 62%, transparent); }
+.sidebar-nav-content { display: flex; flex: 1 1 0; flex-direction: column; gap: 10px; min-height: 0; }
 .sidebar-search-field { display: flex; align-items: center; gap: 9px; min-height: 46px; padding: 0 12px; border: 1px solid color-mix(in srgb, var(--line) 78%, transparent); border-radius: 15px; color: var(--text-muted); background: color-mix(in srgb, var(--surface) 60%, transparent); transition: border-color 160ms ease, background-color 160ms ease; }
+.sidebar-search-field, .sidebar-search-compact { flex: 0 0 auto; }
 .sidebar-search-field:focus-within { border-color: var(--plum); background: var(--surface-raised); }
 .sidebar-search-field input { width: 100%; min-width: 0; min-height: 42px; padding: 0; border: 0; color: var(--text-strong); background: transparent; font-size: 12px; }
 .sidebar-search-field input::placeholder { color: var(--text-muted); opacity: 1; }
 .sidebar-search-compact { display: none; }
+.sidebar-menu-scroll { flex: 1 1 0; min-height: 0; overflow-x: hidden; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; }
 .nav-group { margin-bottom: 5px; }
 .nav-heading { display: flex; align-items: center; gap: 8px; padding-inline: 12px; margin: 7px 0 5px; }
 .nav-group-dot { width: 7px; height: 7px; flex: 0 0 7px; border-radius: 50%; }
@@ -1180,7 +1182,7 @@ table td strong { color: var(--text-strong); }
 .nav-link.active { border-color: color-mix(in srgb, var(--plum) 28%, var(--line)); color: var(--plum-strong); background: var(--surface-raised); box-shadow: 0 6px 18px color-mix(in srgb, var(--primary) 7%, transparent); }
 .nav-link.active::before { display: block; top: 50%; inset-inline-start: 4px; width: 3px; height: 19px; border-radius: var(--radius-pill); background: var(--plum-strong); transform: translateY(-50%); }
 .nav-empty { padding: 10px 12px; margin: 0; color: var(--text-muted); font-size: 12px; }
-.sidebar-bottom { gap: 8px; }
+.sidebar-bottom { flex: 0 0 auto; gap: 8px; }
 .help-card { display: flex; align-items: flex-start; gap: 11px; width: 100%; min-height: 0; padding: 14px 12px; border: 1px solid color-mix(in srgb, var(--mint-ink) 18%, transparent); border-radius: 18px; color: var(--text-strong); background: color-mix(in srgb, var(--mint) 78%, transparent); text-align: left; transition: transform 160ms ease, background-color 160ms ease, border-color 160ms ease; }
 .help-card:hover { transform: translateY(-1px); border-color: color-mix(in srgb, var(--mint-ink) 32%, transparent); background: color-mix(in srgb, var(--mint) 90%, transparent); }
 .help-icon { flex: 0 0 32px; width: 32px; height: 32px; margin: 0; }

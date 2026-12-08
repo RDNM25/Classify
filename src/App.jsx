@@ -436,22 +436,24 @@ function App() {
                     <button type="button" className="icon-button sidebar-search-compact" aria-label="Cari menu" title="Cari menu" onClick={revealSidebarSearch}>
                         <Search size={18} aria-hidden="true" />
                     </button>
-                    {['Menu utama', 'Operasional'].map((group) => {
-                        const items = visibleNavigation.filter((item) => item.group === group);
-                        if (!items.length) return null;
-                        return <div className="nav-group" key={group}>
-                            <p className="nav-heading"><span className={`nav-group-dot ${group === 'Menu utama' ? 'nav-group-dot-plum' : 'nav-group-dot-mint'}`} aria-hidden="true" /><span>{group}</span></p>
-                            <nav aria-label={`Navigasi ${group.toLocaleLowerCase('id-ID')}`}>
-                                {items.map(({ id, label, icon: Icon }) => (
-                                    <button type="button" key={id} className={`nav-link ${activePage === id ? 'active' : ''}`} onClick={() => navigateTo(id)} aria-label={!sidebarExpanded ? label : undefined} title={!sidebarExpanded ? label : undefined} aria-current={activePage === id ? 'page' : undefined}>
-                                        <Icon size={18} strokeWidth={1.9} aria-hidden="true" /><span>{label}</span>
-                                        {id === 'attendance' && <span className="nav-dot" aria-hidden="true" />}
-                                    </button>
-                                ))}
-                            </nav>
-                        </div>;
-                    })}
-                    {!hasSidebarResults && <p className="nav-empty">Menu tidak ditemukan.</p>}
+                    <div className="sidebar-menu-scroll">
+                        {['Menu utama', 'Operasional'].map((group) => {
+                            const items = visibleNavigation.filter((item) => item.group === group);
+                            if (!items.length) return null;
+                            return <div className="nav-group" key={group}>
+                                <p className="nav-heading"><span className={`nav-group-dot ${group === 'Menu utama' ? 'nav-group-dot-plum' : 'nav-group-dot-mint'}`} aria-hidden="true" /><span>{group}</span></p>
+                                <nav aria-label={`Navigasi ${group.toLocaleLowerCase('id-ID')}`}>
+                                    {items.map(({ id, label, icon: Icon }) => (
+                                        <button type="button" key={id} className={`nav-link ${activePage === id ? 'active' : ''}`} onClick={() => navigateTo(id)} aria-label={!sidebarExpanded ? label : undefined} title={!sidebarExpanded ? label : undefined} aria-current={activePage === id ? 'page' : undefined}>
+                                            <Icon size={18} strokeWidth={1.9} aria-hidden="true" /><span>{label}</span>
+                                            {id === 'attendance' && <span className="nav-dot" aria-hidden="true" />}
+                                        </button>
+                                    ))}
+                                </nav>
+                            </div>;
+                        })}
+                        {!hasSidebarResults && <p className="nav-empty">Menu tidak ditemukan.</p>}
+                    </div>
                 </div>
 
                 <div className="sidebar-bottom">
