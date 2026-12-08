@@ -1125,7 +1125,7 @@ table td strong { color: var(--text-strong); }
   --sidebar-column: 284px;
   position: relative;
   grid-template-columns: var(--sidebar-column) minmax(0, 1fr);
-  transition: grid-template-columns 380ms cubic-bezier(.16, 1, .3, 1);
+  transition: grid-template-columns 220ms cubic-bezier(.22, 1, .36, 1);
 }
 .app-shell::before {
   position: fixed;
@@ -1200,63 +1200,22 @@ table td strong { color: var(--text-strong); }
 @media (min-width: 761px) {
   .app-shell.sidebar-collapsed { --sidebar-column: 92px; }
   .app-shell.sidebar-collapsed .sidebar { padding-inline: 10px; }
-  .sidebar .school-switcher { transition: width 320ms cubic-bezier(.16, 1, .3, 1), padding 240ms cubic-bezier(.16, 1, .3, 1), margin-inline 240ms cubic-bezier(.16, 1, .3, 1), color 180ms ease, border-color 180ms ease, background-color 180ms ease; }
-  .sidebar .nav-link { transition: width 320ms cubic-bezier(.16, 1, .3, 1), min-width 320ms cubic-bezier(.16, 1, .3, 1), gap 240ms cubic-bezier(.16, 1, .3, 1), padding 240ms cubic-bezier(.16, 1, .3, 1), color 180ms ease, border-color 180ms ease, background-color 180ms ease; }
-  .sidebar .help-card { transition: width 320ms cubic-bezier(.16, 1, .3, 1), padding 240ms cubic-bezier(.16, 1, .3, 1), margin-inline 240ms cubic-bezier(.16, 1, .3, 1), border-radius 240ms cubic-bezier(.16, 1, .3, 1), transform 160ms ease, background-color 160ms ease, border-color 160ms ease; }
-  .sidebar .account-row { transition: gap 240ms cubic-bezier(.16, 1, .3, 1), padding 240ms cubic-bezier(.16, 1, .3, 1), color 180ms ease, background-color 180ms ease; }
   .sidebar.is-collapsed .brand-lockup { flex-direction: column; gap: 8px; padding: 0 0 15px; }
   .sidebar.is-collapsed .brand-mark { flex-basis: 36px; width: 36px; height: 36px; }
-  .sidebar.is-collapsed .school-switcher > svg,
-  .sidebar.is-collapsed .sidebar-search-field { display: none; }
-  .sidebar .brand-name,
-  .sidebar .school-switcher-copy,
-  .sidebar .nav-heading > span:last-child,
-  .sidebar .help-copy,
-  .sidebar .account-row > span:nth-child(2),
-  .sidebar .nav-link > span:not(.nav-dot) {
-    overflow: hidden;
-    max-inline-size: 180px;
-    max-block-size: 120px;
-    opacity: 1;
-    visibility: visible;
-    transform: translateX(0);
-    transition: max-inline-size 260ms cubic-bezier(.16, 1, .3, 1), max-block-size 240ms cubic-bezier(.16, 1, .3, 1), opacity 150ms ease, transform 260ms cubic-bezier(.16, 1, .3, 1), visibility 0s linear;
-  }
   .sidebar.is-collapsed .brand-name,
   .sidebar.is-collapsed .school-switcher-copy,
+  .sidebar.is-collapsed .school-switcher > svg,
+  .sidebar.is-collapsed .sidebar-search-field,
   .sidebar.is-collapsed .nav-heading > span:last-child,
   .sidebar.is-collapsed .help-copy,
-  .sidebar.is-collapsed .account-row > span:nth-child(2),
-  .sidebar.is-collapsed .nav-link > span:not(.nav-dot) {
-    max-inline-size: 0;
-    max-block-size: 0;
-    opacity: 0;
-    visibility: hidden;
-    transform: translateX(-7px);
-    transition-delay: 0s, 0s, 0s, 0s, 240ms;
-    pointer-events: none;
-  }
-  .sidebar.is-collapsed .nav-link .nav-dot { display: none; }
-  .sidebar.is-expanded .brand-name,
-  .sidebar.is-expanded .school-switcher-copy,
-  .sidebar.is-expanded .nav-heading > span:last-child,
-  .sidebar.is-expanded .help-copy,
-  .sidebar.is-expanded .account-row > span:nth-child(2),
-  .sidebar.is-expanded .nav-link > span:not(.nav-dot) {
-    transition-delay: 30ms, 30ms, 55ms, 30ms, 0s;
-  }
-  .sidebar.is-expanded .nav-link > span:not(.nav-dot) { max-inline-size: 150px; max-block-size: 24px; }
-  .sidebar.is-expanded .nav-heading > span:last-child { max-inline-size: 140px; max-block-size: 20px; }
-  .sidebar.is-expanded .help-copy { max-inline-size: 190px; max-block-size: 100px; }
-  .sidebar.is-expanded .account-row > span:nth-child(2) { max-inline-size: 160px; max-block-size: 38px; }
-  .sidebar.is-expanded .brand-name { max-inline-size: 170px; max-block-size: 38px; }
-  .sidebar.is-expanded .school-switcher-copy { max-inline-size: 170px; max-block-size: 36px; }
+  .sidebar.is-collapsed .account-row > span:nth-child(2) { display: none; }
   .sidebar.is-collapsed .sidebar-toggle { margin-inline-start: 0; }
   .sidebar.is-collapsed .school-switcher { justify-content: center; width: 48px; min-height: 48px; padding: 0; margin-inline: auto; }
   .sidebar.is-collapsed .sidebar-search-compact { display: grid; width: 48px; height: 48px; margin-inline: auto; border-radius: 16px; }
   .sidebar.is-collapsed .nav-group { margin: 0; }
   .sidebar.is-collapsed .nav-heading { justify-content: center; padding: 0; margin: 7px 0; }
   .sidebar.is-collapsed .nav-link { justify-content: center; width: 48px; min-width: 48px; min-height: 48px; padding: 0; margin-inline: auto; gap: 0; }
+  .sidebar.is-collapsed .nav-link > span { display: none; }
   .sidebar.is-collapsed .nav-link.active::before { inset-inline-start: -1px; }
   .sidebar.is-collapsed .help-card { align-items: center; justify-content: center; width: 48px; min-height: 48px; padding: 0; margin-inline: auto; border-radius: 16px; }
   .sidebar.is-collapsed .help-icon { margin: 0; }
@@ -1265,15 +1224,8 @@ table td strong { color: var(--text-strong); }
 }
 
 @media (prefers-reduced-motion: no-preference) {
-  .nav-link[aria-current='page'] { view-transition-name: classify-active-nav; }
   .page-heading-row h1 { width: fit-content; view-transition-name: classify-page-title; }
   .workspace-view { view-transition-name: classify-workspace; }
-  ::view-transition-group(classify-active-nav) {
-    animation-duration: 380ms;
-    animation-timing-function: cubic-bezier(.16, 1, .3, 1);
-  }
-  ::view-transition-old(classify-active-nav) { animation: classify-nav-out 150ms ease both; }
-  ::view-transition-new(classify-active-nav) { animation: classify-nav-in 250ms cubic-bezier(.16, 1, .3, 1) both; }
   ::view-transition-group(classify-page-title) { animation-duration: 260ms; animation-timing-function: cubic-bezier(.16, 1, .3, 1); }
   ::view-transition-old(classify-page-title) { animation: classify-title-out 150ms ease both; }
   ::view-transition-new(classify-page-title) { animation: classify-title-in 260ms cubic-bezier(.16, 1, .3, 1) both; }
@@ -1281,8 +1233,6 @@ table td strong { color: var(--text-strong); }
   ::view-transition-new(classify-workspace) { animation: classify-workspace-in 320ms cubic-bezier(.16, 1, .3, 1) both; }
 }
 
-@keyframes classify-nav-out { to { opacity: 0; } }
-@keyframes classify-nav-in { from { opacity: .55; } to { opacity: 1; } }
 @keyframes classify-title-out { to { opacity: 0; transform: translateY(-3px); } }
 @keyframes classify-title-in { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: translateY(0); } }
 @keyframes classify-workspace-out { to { opacity: 0; transform: translateY(-5px); } }
