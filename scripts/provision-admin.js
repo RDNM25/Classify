@@ -1,6 +1,6 @@
 import { cert, applicationDefault, getApps, initializeApp } from 'firebase-admin/app';
 import { getAuth } from 'firebase-admin/auth';
-import { FieldValue, getFirestore } from 'firebase-admin/firestore';
+import { db, FieldValue } from '../server/supabaseStore.js';
 
 if (process.env.FIREBASE_TARGET !== 'production') {
   throw new Error('Set FIREBASE_TARGET=production to prevent accidental emulator provisioning.');
@@ -20,7 +20,6 @@ const credential = serviceAccountJson ? cert(JSON.parse(serviceAccountJson)) : a
 const app = getApps().find((candidate) => candidate.name === 'classify-admin-provisioner')
   || initializeApp({ projectId, credential }, 'classify-admin-provisioner');
 const auth = getAuth(app);
-const db = getFirestore(app);
 
 let user;
 try {
@@ -43,5 +42,5 @@ await db.collection('schools').doc(schoolId).set({
   updatedAt: FieldValue.serverTimestamp(),
 }, { merge: true });
 
-console.log(`Granted school-admin access to ${email} for schools/${schoolId}.`);
+console.log(`Granted school-admin access to ${email} for Supabase school ${schoolId}.`);
 console.log('Ask the admin to sign out and back in so Firebase Auth refreshes the custom claim.');
