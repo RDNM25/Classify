@@ -259,6 +259,7 @@ function App() {
     const currentDescription = pageMeta[activePage]?.description || '';
 
     const navigateTo = (page) => {
+        if (page !== 'dashboard') setFocusedEventId(null);
         const update = () => flushSync(() => {
             setActivePage(page);
             setMobileNavOpen(false);
