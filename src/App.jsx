@@ -68,6 +68,7 @@ function App() {
     const topbarRef = useRef(null);
     const reduceMotion = useReducedMotion();
     const pageTitleRef = useRef(null);
+    const lenisRef = useRef(null);
     const sidebarCloseRef = useRef(null);
     const mobileMenuButtonRef = useRef(null);
     const mobileDrawerWasOpenRef = useRef(false);
@@ -91,6 +92,7 @@ function App() {
     useEffect(() => {
         if (!user || reduceMotion) return undefined;
         const lenis = new Lenis({ duration: 1.05, allowNestedScroll: true, autoRaf: false });
+        lenisRef.current = lenis;
         const onScroll = () => ScrollTrigger.update();
         const tick = (time) => lenis.raf(time * 1000);
         lenis.on('scroll', onScroll);
@@ -98,6 +100,7 @@ function App() {
         return () => {
             gsap.ticker.remove(tick);
             lenis.off('scroll', onScroll);
+            if (lenisRef.current === lenis) lenisRef.current = null;
             lenis.destroy();
         };
     }, [user, reduceMotion]);
@@ -258,14 +261,25 @@ function App() {
     const currentTitle = pageMeta[activePage]?.title || 'Ringkasan sekolah';
     const currentDescription = pageMeta[activePage]?.description || '';
 
+    const resetPageScroll = () => {
+        if (lenisRef.current) {
+            lenisRef.current.scrollTo(0, { immediate: true });
+            return;
+        }
+        document.documentElement.scrollTop = 0;
+        document.body.scrollTop = 0;
+    };
+
     const navigateTo = (page) => {
         if (page !== 'dashboard') setFocusedEventId(null);
         const update = () => flushSync(() => {
             setActivePage(page);
             setMobileNavOpen(false);
+            resetPageScroll();
         });
         if (page === activePage) {
             setMobileNavOpen(false);
+            resetPageScroll();
             return;
         }
 
@@ -274,7 +288,10 @@ function App() {
             try {
                 const transition = document.startViewTransition(update);
                 transition.finished
-                    .then(() => pageTitleRef.current?.focus({ preventScroll: true }))
+                    .then(() => {
+                        resetPageScroll();
+                        pageTitleRef.current?.focus({ preventScroll: true });
+                    })
                     .catch(() => {});
                 return;
             } catch {
@@ -284,7 +301,10 @@ function App() {
 
         setActivePage(page);
         setMobileNavOpen(false);
-        window.requestAnimationFrame(() => pageTitleRef.current?.focus({ preventScroll: true }));
+        window.requestAnimationFrame(() => {
+            resetPageScroll();
+            pageTitleRef.current?.focus({ preventScroll: true });
+        });
     };
 
     const handleLogin = async (event) => {
