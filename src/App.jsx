@@ -14,6 +14,7 @@ import { auth, onAuthStateChanged, requestPasswordReset, signInWithEmailAndPassw
 import { apiRequest } from './services/api';
 import { BackupPanel, ClassManagementView, ClassStatsDialog, ManagementWorkspace } from './AdminFeatures.jsx';
 import DashboardCalendar from './components/DashboardCalendar.jsx';
+import DateTimePicker from './components/DateTimePicker.jsx';
 import TableSkeleton from './components/TableSkeleton.jsx';
 import LoadingStatus from './components/LoadingStatus.jsx';
 
@@ -954,7 +955,7 @@ function RecordDialog({ type, record, initialValues = {}, students, classes, tea
             {type === 'event' && <>
                 <label>Nama agenda<input name="title" defaultValue={value('title')} placeholder="Contoh: Pertemuan wali murid" required autoFocus /></label>
                 <label>Jenis kegiatan<select name="type" defaultValue={value('type', 'Kegiatan sekolah')}><option>Kegiatan sekolah</option><option>Rapat</option><option>Akademik</option><option>Tugas</option><option>Ujian</option><option>Ekstrakurikuler</option><option>Libur</option><option>Pengumuman</option></select></label>
-                <div className="form-split"><label>Tanggal & waktu<input name="startsAt" type="datetime-local" aria-describedby="event-datetime-hint" defaultValue={datetimeLocalValue(value('startsAt'))} required /><span className="form-field-hint" id="event-datetime-hint">Format mengikuti pengaturan perangkat.</span></label><label>Lokasi<input name="location" defaultValue={value('location')} placeholder="Aula sekolah" /></label></div>
+                <div className="form-split"><div className="form-field"><span className="form-field-label">Tanggal & waktu</span><DateTimePicker name="startsAt" value={datetimeLocalValue(value('startsAt'))} includeTime describedBy="event-datetime-hint" /><span className="form-field-hint" id="event-datetime-hint">Pilih tanggal di kalender, lalu atur waktunya.</span></div><label>Lokasi<input name="location" defaultValue={value('location')} placeholder="Aula sekolah" /></label></div>
                 <label>Kelas terkait<select name="classId" defaultValue={value('classId')}><option value="">Semua kelas</option>{classes.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}</select></label>
                 <label>Deskripsi<textarea name="description" defaultValue={value('description')} rows="3" placeholder="Informasi tambahan untuk siswa dan guru" /></label>
             </>}
@@ -978,7 +979,7 @@ function RecordDialog({ type, record, initialValues = {}, students, classes, tea
                 <label>Mata pelajaran<select name="subjectId" defaultValue={value('subjectId')} required><option value="">Pilih mapel</option>{subjectOptions.map((subject) => <option key={subject.id} value={subject.id}>{subject.name}</option>)}</select></label>
                 <label>Kelas<select name="classId" defaultValue={value('classId')} required><option value="">Pilih kelas</option>{classes.filter((item) => item.status !== 'inactive').map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}</select></label>
                 <label>Guru<select name="teacherId" defaultValue={value('teacherId')}><option value="">Belum ditentukan</option>{activeTeachers.map((teacher) => <option key={teacher.id} value={teacher.id}>{teacher.fullName}</option>)}</select></label>
-                <div className="form-split"><label>Tenggat<input name="dueAt" type="datetime-local" aria-describedby="assignment-due-hint" defaultValue={datetimeLocalValue(value('dueAt'))} required /><span className="form-field-hint" id="assignment-due-hint">Format mengikuti pengaturan perangkat.</span></label><label>Nilai maksimal<input name="maxScore" type="number" min="1" max="1000" defaultValue={value('maxScore', 100)} required /></label></div>
+                <div className="form-split"><div className="form-field"><span className="form-field-label">Tenggat</span><DateTimePicker name="dueAt" value={datetimeLocalValue(value('dueAt'))} includeTime describedBy="assignment-due-hint" /><span className="form-field-hint" id="assignment-due-hint">Pilih tanggal di kalender, lalu atur waktunya.</span></div><label>Nilai maksimal<input name="maxScore" type="number" min="1" max="1000" defaultValue={value('maxScore', 100)} required /></label></div>
                 <label>Instruksi<textarea name="description" defaultValue={value('description')} rows="3" placeholder="Petunjuk untuk siswa" /></label>
                 <div className="form-split"><label>Semester<select name="semester" defaultValue={value('semester', currentSemester)}><option>Ganjil</option><option>Genap</option></select></label><label>Tahun ajaran<input name="academicYear" defaultValue={value('academicYear', currentAcademicYear)} required /></label></div>
             </>}
@@ -987,7 +988,7 @@ function RecordDialog({ type, record, initialValues = {}, students, classes, tea
                 <label>Mata pelajaran<select name="subjectId" defaultValue={value('subjectId')} required><option value="">Pilih mapel</option>{subjectOptions.map((subject) => <option key={subject.id} value={subject.id}>{subject.name}</option>)}</select></label>
                 <label>Nama penilaian<input name="assessmentName" defaultValue={value('assessmentName')} placeholder="Contoh: Ulangan bab 1" required /></label>
                 <div className="form-split"><label>Nilai<input name="score" type="number" min="0" defaultValue={value('score')} required /></label><label>Nilai maksimal<input name="maxScore" type="number" min="1" defaultValue={value('maxScore', 100)} required /></label></div>
-                <div className="form-split"><label>Tanggal<input name="date" type="date" aria-describedby="grade-date-hint" defaultValue={dateInputValue(value('date'))} required /><span className="form-field-hint" id="grade-date-hint">Gunakan pemilih tanggal dengan format lokal perangkat.</span></label><label>Semester<select name="semester" defaultValue={value('semester', currentSemester)}><option>Ganjil</option><option>Genap</option></select></label></div>
+                <div className="form-split"><div className="form-field"><span className="form-field-label">Tanggal</span><DateTimePicker name="date" value={dateInputValue(value('date'))} describedBy="grade-date-hint" /><span className="form-field-hint" id="grade-date-hint">Pilih tanggal penilaian di kalender.</span></div><label>Semester<select name="semester" defaultValue={value('semester', currentSemester)}><option>Ganjil</option><option>Genap</option></select></label></div>
                 <label>Tahun ajaran<input name="academicYear" defaultValue={value('academicYear', currentAcademicYear)} required /></label>
             </>}
             {type === 'uniforms' && <>
