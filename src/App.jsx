@@ -12,7 +12,7 @@ import {
 } from 'lucide-react';
 import { auth, onAuthStateChanged, requestPasswordReset, signInWithEmailAndPassword, signOut, updatePassword } from './lib/supabaseClient';
 import { apiRequest } from './services/api';
-import { BackupPanel, ClassManagementView, ManagementWorkspace } from './AdminFeatures.jsx';
+import { BackupPanel, ClassManagementView, ClassStatsDialog, ManagementWorkspace } from './AdminFeatures.jsx';
 import DashboardCalendar from './components/DashboardCalendar.jsx';
 import TableSkeleton from './components/TableSkeleton.jsx';
 import LoadingStatus from './components/LoadingStatus.jsx';
@@ -68,23 +68,25 @@ function App() {
     const [mobileNavOpen, setMobileNavOpen] = useState(false);
     const [isMobileViewport, setIsMobileViewport] = useState(() => window.matchMedia?.('(max-width: 760px)').matches ?? false);
     const [sidebarExpanded, setSidebarExpanded] = useState(() => localStorage.getItem('classify-sidebar-mode') !== 'collapsed');
-    const [sidebarMenuQuery, setSidebarMenuQuery] = useState('');
-    const sidebarSearchRef = useRef(null);
     const sidebarRef = useRef(null);
     const topbarRef = useRef(null);
     const reduceMotion = useReducedMotion();
     const pageTitleRef = useRef(null);
+    const lenisRef = useRef(null);
     const sidebarCloseRef = useRef(null);
     const mobileMenuButtonRef = useRef(null);
     const mobileDrawerWasOpenRef = useRef(false);
     const [connection, setConnection] = useState('checking');
     const [school, setSchool] = useState(null);
     const [dashboard, setDashboard] = useState(null);
+    const [focusedEventId, setFocusedEventId] = useState(null);
     const [pageData, setPageData] = useState({});
     const [loading, setLoading] = useState(false);
     const [pageError, setPageError] = useState('');
     const [notice, setNotice] = useState('');
     const [dialog, setDialog] = useState(null);
+    const [classStatsDialog, setClassStatsDialog] = useState(null);
+    const classStatsRequestRef = useRef(0);
     const [accountSetupLink, setAccountSetupLink] = useState('');
     const [searchQuery, setSearchQuery] = useState('');
     const [loginEmail, setLoginEmail] = useState('');
@@ -96,6 +98,7 @@ function App() {
     useEffect(() => {
         if (!user || reduceMotion) return undefined;
         const lenis = new Lenis({ duration: 1.05, allowNestedScroll: true, autoRaf: false });
+        lenisRef.current = lenis;
         const onScroll = () => ScrollTrigger.update();
         const tick = (time) => lenis.raf(time * 1000);
         lenis.on('scroll', onScroll);
@@ -103,6 +106,7 @@ function App() {
         return () => {
             gsap.ticker.remove(tick);
             lenis.off('scroll', onScroll);
+            if (lenisRef.current === lenis) lenisRef.current = null;
             lenis.destroy();
         };
     }, [user, reduceMotion]);
@@ -270,15 +274,25 @@ function App() {
     const currentTitle = pageMeta[activePage]?.title || 'Ringkasan sekolah';
     const currentDescription = pageMeta[activePage]?.description || '';
 
+    const resetPageScroll = () => {
+        if (lenisRef.current) {
+            lenisRef.current.scrollTo(0, { immediate: true });
+            return;
+        }
+        document.documentElement.scrollTop = 0;
+        document.body.scrollTop = 0;
+    };
+
     const navigateTo = (page) => {
+        if (page !== 'dashboard') setFocusedEventId(null);
         const update = () => flushSync(() => {
             setActivePage(page);
             setMobileNavOpen(false);
-            setSidebarMenuQuery('');
+            resetPageScroll();
         });
         if (page === activePage) {
             setMobileNavOpen(false);
-            setSidebarMenuQuery('');
+            resetPageScroll();
             return;
         }
 
@@ -287,7 +301,10 @@ function App() {
             try {
                 const transition = document.startViewTransition(update);
                 transition.finished
-                    .then(() => pageTitleRef.current?.focus({ preventScroll: true }))
+                    .then(() => {
+                        resetPageScroll();
+                        pageTitleRef.current?.focus({ preventScroll: true });
+                    })
                     .catch(() => {});
                 return;
             } catch {
@@ -297,8 +314,10 @@ function App() {
 
         setActivePage(page);
         setMobileNavOpen(false);
-        setSidebarMenuQuery('');
-        window.requestAnimationFrame(() => pageTitleRef.current?.focus({ preventScroll: true }));
+        window.requestAnimationFrame(() => {
+            resetPageScroll();
+            pageTitleRef.current?.focus({ preventScroll: true });
+        });
     };
 
     const handleLogin = async (event) => {
@@ -401,6 +420,22 @@ function App() {
 
     const openDialog = (type, record = null, initialValues = {}) => setDialog({ type, record, initialValues });
 
+    const openClassStats = async (record) => {
+        const requestId = ++classStatsRequestRef.current;
+        setClassStatsDialog({ record, stats: null, loading: true, error: '' });
+        try {
+            const result = await apiRequest(`/classes?statsFor=${encodeURIComponent(record.id)}`);
+            if (requestId === classStatsRequestRef.current) setClassStatsDialog({ record, stats: result.stats, loading: false, error: '' });
+        } catch (error) {
+            if (requestId === classStatsRequestRef.current) setClassStatsDialog({ record, stats: null, loading: false, error: error.message || 'Statistik kelas belum dapat dimuat.' });
+        }
+    };
+
+    const closeClassStats = () => {
+        classStatsRequestRef.current += 1;
+        setClassStatsDialog(null);
+    };
+
     const toggleMemberStatus = async (member) => {
         const status = member.status === 'inactive' ? 'active' : 'inactive';
         try {
@@ -467,15 +502,6 @@ function App() {
         onToggleTheme={() => setThemeMode(darkMode ? 'light' : 'dark')}
     />;
 
-    const titleForHeader = school?.name || 'SMA Cendekia Nusantara';
-    const normalizedSidebarQuery = sidebarMenuQuery.trim().toLocaleLowerCase('id-ID');
-    const visibleNavigation = navigation.filter((item) => `${item.label} ${item.group}`.toLocaleLowerCase('id-ID').includes(normalizedSidebarQuery));
-    const showSettingsLink = !normalizedSidebarQuery || 'pengaturan'.includes(normalizedSidebarQuery);
-    const hasSidebarResults = visibleNavigation.length > 0 || showSettingsLink;
-    const revealSidebarSearch = () => {
-        setSidebarExpanded(true);
-        window.requestAnimationFrame(() => sidebarSearchRef.current?.focus());
-    };
     const handleSidebarKeyDown = (event) => {
         if (!isMobileViewport || !mobileNavOpen) return;
         if (event.key === 'Escape') {
@@ -518,25 +544,10 @@ function App() {
                     <button ref={sidebarCloseRef} type="button" className="icon-button sidebar-close" aria-label="Tutup navigasi" onClick={() => setMobileNavOpen(false)}><X size={18} aria-hidden="true" /></button>
                 </div>
 
-                <button className="school-switcher" aria-label={`Sekolah aktif: ${titleForHeader}`}>
-                    <span className="school-avatar">CN</span>
-                    <span className="school-switcher-copy"><strong>{titleForHeader}</strong><small>Administrator</small></span>
-                    <ChevronDown size={15} />
-                </button>
-
                 <div className="sidebar-nav-content" id="classify-sidebar-navigation">
-                    <label className="sidebar-search-field">
-                        <Search size={17} aria-hidden="true" />
-                        <span className="sr-only">Cari menu</span>
-                        <input ref={sidebarSearchRef} type="search" value={sidebarMenuQuery} onChange={(event) => setSidebarMenuQuery(event.target.value)} placeholder="Cari menu" />
-                    </label>
-                    <button type="button" className="icon-button sidebar-search-compact" aria-label="Cari menu" title="Cari menu" onClick={revealSidebarSearch}>
-                        <Search size={18} aria-hidden="true" />
-                    </button>
                     <div className="sidebar-menu-scroll">
                         {['Menu utama', 'Operasional'].map((group) => {
-                            const items = visibleNavigation.filter((item) => item.group === group);
-                            if (!items.length) return null;
+                            const items = navigation.filter((item) => item.group === group);
                             return <div className="nav-group" key={group}>
                                 <p className="nav-heading"><span className={`nav-group-dot ${group === 'Menu utama' ? 'nav-group-dot-plum' : 'nav-group-dot-mint'}`} aria-hidden="true" /><span>{group}</span></p>
                                 <nav aria-label={`Navigasi ${group.toLocaleLowerCase('id-ID')}`}>
@@ -549,14 +560,13 @@ function App() {
                                 </nav>
                             </div>;
                         })}
-                        {!hasSidebarResults && <p className="nav-empty">Menu tidak ditemukan.</p>}
                     </div>
                 </div>
 
                 <div className="sidebar-bottom">
-                    {showSettingsLink && <button type="button" className={`nav-link settings-nav-link ${activePage === 'settings' ? 'active' : ''}`} onClick={() => navigateTo('settings')} aria-label={!sidebarExpanded ? 'Pengaturan' : undefined} title={!sidebarExpanded ? 'Pengaturan' : undefined} aria-current={activePage === 'settings' ? 'page' : undefined}>
+                    <button type="button" className={`nav-link settings-nav-link ${activePage === 'settings' ? 'active' : ''}`} onClick={() => navigateTo('settings')} aria-label={!sidebarExpanded ? 'Pengaturan' : undefined} title={!sidebarExpanded ? 'Pengaturan' : undefined} aria-current={activePage === 'settings' ? 'page' : undefined}>
                         <Settings2 size={18} strokeWidth={1.9} aria-hidden="true" /><span>Pengaturan</span>
-                    </button>}
+                    </button>
                     <button type="button" className="account-row" onClick={handleLogout} title={`Keluar dari akun ${user?.displayName || 'Admin Demo'}`}>
                         <span className="avatar avatar-user">{initials(user?.displayName || user?.email || 'Admin Demo')}</span>
                         <span><strong>{user?.displayName || 'Admin Demo'}</strong><small>Admin sekolah</small></span>
@@ -572,10 +582,8 @@ function App() {
                         <motion.div key={activePage} className="breadcrumbs" initial={reduceMotion ? false : { opacity: 0.55, y: 4 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: reduceMotion ? 0 : 0.25, ease: 'easeOut' }}><span>Portal sekolah</span><ChevronRight size={14} /><strong>{currentTitle}</strong></motion.div>
                     </div>
                     <div className="topbar-actions">
-                        <span className={`connection-pill ${connection}`}><span className="status-light" />{connection === 'connected' ? 'Supabase terhubung' : connection === 'offline' ? 'Tidak terhubung' : 'Menyambungkan'}</span>
-                        <button className="icon-button theme-button" aria-label={darkMode ? 'Aktifkan mode terang' : 'Aktifkan mode gelap'} title={darkMode ? 'Mode gelap aktif' : 'Mode terang aktif'} onClick={() => setThemeMode(darkMode ? 'light' : 'dark')}>{darkMode ? <Sun size={18} /> : <Moon size={18} />}</button>
+
                         <button className={`icon-button notification-button ${dashboard?.notificationCount ? 'has-notifications' : ''}`} aria-label={`Notifikasi${dashboard?.notificationCount ? `, ${dashboard.notificationCount} pengumuman` : ''}`} onClick={() => { navigateTo('events'); setNotice(dashboard?.notificationCount ? `${dashboard.notificationCount} pengumuman tersedia di kalender akademik.` : 'Belum ada pengumuman baru.'); }}><Bell size={18} />{dashboard?.notificationCount > 0 && <span className="notification-dot" />}</button>
-                        <span className="avatar avatar-user topbar-avatar" aria-label={user?.displayName || 'Admin sekolah'}>{initials(user?.displayName || user?.email || 'Admin')}</span>
                     </div>
                 </header>
 
@@ -591,18 +599,20 @@ function App() {
                         </div>}
                     </div>
 
+                    {connection === 'emulator' && <div className="demo-banner"><span className="demo-spark"><ShieldCheck size={16} /></span><span><strong>Mode demo aktif</strong> — Autentikasi memakai Firebase Emulator; data sekolah tersimpan di Supabase.</span><button aria-label="Tutup informasi mode demo" onClick={(event) => event.currentTarget.parentElement.remove()}><X size={15} /></button></div>}
+
                     {pageError && <div className="error-banner" role="alert"><span>{pageError}</span><button className="text-button" onClick={loadCurrentPage}>Coba lagi</button></div>}
 
                     <div className="workspace-view">
-                        {activePage === 'dashboard' && <DashboardView data={dashboard} calendarEvents={pageData.calendarEvents || []} loading={loading} onNavigate={navigateTo} onAdd={openDialog} />}
+                        {activePage === 'dashboard' && <DashboardView data={dashboard} calendarEvents={pageData.calendarEvents || []} focusedEventId={focusedEventId} loading={loading} onNavigate={navigateTo} onAdd={openDialog} onFocusEvent={(event) => { setFocusedEventId(event.id); document.getElementById('dashboard-calendar-title')?.scrollIntoView({ behavior: 'smooth', block: 'start' }); }} />}
                         {activePage === 'members' && <MembersView rows={pageData.members || []} classes={pageData.classes || []} loading={loading} query={searchQuery} setQuery={setSearchQuery} onEdit={(record) => openDialog('member', record)} onToggleStatus={toggleMemberStatus} onCreateAccess={createMemberAccess} />}
-                        {activePage === 'classes' && <ClassManagementView rows={pageData.classes || []} students={pageData.students || []} loading={loading} onEdit={(record) => openDialog('class', record)} onManageStudents={() => { setSearchQuery(''); navigateTo('members'); }} />}
+                        {activePage === 'classes' && <ClassManagementView rows={pageData.classes || []} students={pageData.students || []} loading={loading} onEdit={(record) => openDialog('class', record)} onManageStudents={() => { setSearchQuery(''); navigateTo('members'); }} onViewStats={openClassStats} />}
                         {activePage === 'attendance' && <AttendanceView rows={pageData.attendance || []} students={pageData.students || []} classes={pageData.classes || []} loading={loading} onRecord={() => openDialog('attendance')} onEdit={(record) => openDialog('attendance', record)} />}
-                        {activePage === 'payments' && <PaymentsView rows={pageData.payments || []} classes={pageData.classes || []} loading={loading} onAdd={() => openDialog('payment')} onEdit={(record) => openDialog('payment', record)} />}
+                        {activePage === 'payments' && <PaymentsView rows={pageData.payments || []} classes={pageData.classes || []} loading={loading} onEdit={(record) => openDialog('payment', record)} />}
                         {activePage === 'events' && <ManagementWorkspace variant="academic" data={pageData} loading={loading} school={school} onAdd={openDialog} onEdit={(type, record) => openDialog(type, record)} onSaveSchool={saveSchoolSettings} />}
                         {activePage === 'admin' && <ManagementWorkspace variant="admin" data={pageData} loading={loading} school={school} onAdd={openDialog} onEdit={(type, record) => openDialog(type, record)} onSaveSchool={saveSchoolSettings} />}
-                        {activePage === 'reports' && <ReportsView members={pageData.reportMembers || []} attendance={pageData.reportAttendance || []} payments={pageData.reportPayments || []} grades={pageData.reportGrades || []} events={pageData.reportEvents || []} assignments={pageData.reportAssignments || []} auditLogs={pageData.reportAuditLogs || []} summary={pageData.reportSummary} school={school} loading={loading} onBackup={downloadBackup} onRestore={restoreBackup} />}
-                        {activePage === 'settings' && <SettingsView user={user} themeMode={themeMode} onSetThemeMode={setThemeMode} connection={connection} onLogout={handleLogout} />}
+                        {activePage === 'reports' && <ReportsView members={pageData.reportMembers || []} attendance={pageData.reportAttendance || []} payments={pageData.reportPayments || []} grades={pageData.reportGrades || []} events={pageData.reportEvents || []} assignments={pageData.reportAssignments || []} auditLogs={pageData.reportAuditLogs || []} summary={pageData.reportSummary} loading={loading} onBackup={downloadBackup} onRestore={restoreBackup} />}
+                        {activePage === 'settings' && <SettingsView user={user} themeMode={themeMode} onSetThemeMode={setThemeMode} onLogout={handleLogout} />}
                     </div>
 
                     <footer className="page-footer"><span>© 2026 Classify</span><span className="footer-links"><button onClick={() => setNotice('Panduan admin sekolah sedang disiapkan.')}>Panduan</button><button onClick={() => setNotice('Hubungi administrator sekolah untuk mendapatkan bantuan.')}>Bantuan</button><span className="footer-version">Versi prototipe</span></span></footer>
@@ -610,6 +620,7 @@ function App() {
             </main>
 
             {dialog && <RecordDialog type={dialog.type} record={dialog.record} initialValues={dialog.initialValues} students={pageData.students || []} classes={pageData.classes || dashboard?.classes || []} teachers={pageData.teachers || pageData.members?.filter((item) => item.role === 'teacher') || []} subjects={pageData.subjects || []} school={school} onClose={() => setDialog(null)} onSubmit={handleSave} />}
+            {classStatsDialog && <ClassStatsDialog key={classStatsDialog.record.id} record={classStatsDialog.record} stats={classStatsDialog.stats} loading={classStatsDialog.loading} error={classStatsDialog.error} onClose={closeClassStats} onRetry={() => openClassStats(classStatsDialog.record)} />}
             {accountSetupLink && <AccountSetupDialog link={accountSetupLink} onClose={() => setAccountSetupLink('')} />}
             {notice && <div className="toast" role="status"><span className="toast-check"><Check size={15} /></span>{notice}<button aria-label="Tutup pesan" onClick={() => setNotice('')}><X size={15} /></button></div>}
         </div>
@@ -685,10 +696,11 @@ function ClassifyMark() {
     return <img className="classify-mark" src="/classify-mark.svg" alt="" aria-hidden="true" />;
 }
 
-function DashboardView({ data, calendarEvents, loading, onNavigate, onAdd }) {
+function DashboardView({ data, calendarEvents, focusedEventId, loading, onNavigate, onAdd, onFocusEvent }) {
     const totals = data?.totals || {};
     const attendance = data?.attendance || {};
     const history = attendance.history || [];
+    const [attendanceRange, setAttendanceRange] = useState(7);
     const payments = data?.payments || [];
     const events = data?.upcomingEvents || [];
     const finance = data?.finance || {};
@@ -696,7 +708,20 @@ function DashboardView({ data, calendarEvents, loading, onNavigate, onAdd }) {
     const attendanceRate = studentCount ? Math.round((attendance.todayPresent / studentCount) * 100) : 0;
     const paymentTotal = (finance.paidAmount || 0) + (finance.pendingAmount || 0);
     const paymentRate = paymentTotal ? Math.round((finance.paidAmount / paymentTotal) * 100) : 0;
-    const chartHistory = history.map((item) => ({ ...item, rate: studentCount ? Math.round((item.hadir / studentCount) * 1000) / 10 : 0 }));
+    const rangeEnd = new Date();
+    rangeEnd.setUTCHours(0, 0, 0, 0);
+    const historyByDate = new Map(history.map((item) => [item.date, item]));
+    const chartHistory = Array.from({ length: attendanceRange }, (_, index) => {
+        const date = new Date(rangeEnd);
+        date.setUTCDate(rangeEnd.getUTCDate() - attendanceRange + index + 1);
+        const dateKey = date.toISOString().slice(0, 10);
+        const item = historyByDate.get(dateKey);
+        return item
+            ? { ...item, recorded: true, rate: studentCount ? Math.round((item.hadir / studentCount) * 1000) / 10 : 0 }
+            : { date: dateKey, recorded: false, rate: null };
+    });
+    const recordedChartHistory = chartHistory.filter((item) => item.recorded);
+    const averageRangeRate = recordedChartHistory.length ? Math.round(recordedChartHistory.reduce((sum, item) => sum + item.rate, 0) / recordedChartHistory.length) : 0;
     const financeChart = [
         { name: 'Lunas', value: finance.paidAmount || 0, color: 'var(--mint-strong)' },
         { name: 'Belum lunas', value: finance.pendingAmount || 0, color: 'var(--plum)' },
@@ -712,24 +737,24 @@ function DashboardView({ data, calendarEvents, loading, onNavigate, onAdd }) {
 
         <div className="dashboard-grid dashboard-middle">
             <section className="panel attendance-panel">
-                <div className="panel-heading"><div><h2>Catatan kehadiran</h2><p>Tren kehadiran siswa selama 7 hari terakhir.</p></div><button className="select-pill" onClick={() => onNavigate('attendance')}>7 hari <ChevronDown size={14} /></button></div>
-                <div className="chart-summary"><div><strong>{loading ? '—' : `${attendanceRate}%`}</strong><span>rata-rata hari ini</span></div><span className="trend-pill"><ArrowUpRightIcon />Hari ini</span></div>
-                {chartHistory.length ? <div className="attendance-chart"><Suspense fallback={<div className="chart-empty"><LoadingStatus>Menyiapkan grafik…</LoadingStatus></div>}><AttendanceChart history={chartHistory} /></Suspense></div> : <div className="chart-empty">{loading ? <LoadingStatus>Memuat catatan kehadiran…</LoadingStatus> : 'Belum ada data kehadiran.'}</div>}
+                <div className="panel-heading"><div><h2>Catatan kehadiran</h2><p>Tren kehadiran siswa selama {attendanceRange} hari terakhir.</p></div><label className="attendance-range"><span className="sr-only">Rentang catatan kehadiran</span><select className="select-pill" name="attendance-range" value={attendanceRange} onChange={(event) => setAttendanceRange(Number(event.target.value))}><option value="7">7 hari</option><option value="30">30 hari</option><option value="90">90 hari</option></select></label></div>
+                <div className="chart-summary"><div><strong>{loading ? '—' : `${averageRangeRate}%`}</strong><span>rata-rata hari tercatat</span></div><span className="trend-pill"><ArrowUpRightIcon />Hari ini</span></div>
+                {loading ? <div className="chart-empty"><LoadingStatus>Memuat catatan kehadiran…</LoadingStatus></div> : <div className={`attendance-chart${recordedChartHistory.length ? '' : ' is-empty'}`}><Suspense fallback={<div className="chart-empty"><LoadingStatus>Menyiapkan grafik…</LoadingStatus></div>}><AttendanceChart history={chartHistory} /></Suspense>{!recordedChartHistory.length && <span className="attendance-chart-empty">Belum ada data kehadiran pada rentang ini.</span>}</div>}
             </section>
 
             <section className="panel agenda-panel">
                 <div className="panel-heading"><div><h2>Agenda terdekat</h2><p>Hal yang perlu disiapkan.</p></div><button className="panel-more" aria-label="Tambah agenda" onClick={() => onAdd('event')}><Plus size={18} /></button></div>
-                {events.length ? <div className="agenda-list">{events.slice(0, 4).map((event, index) => <article className="agenda-item" key={event.id}>
+                {events.length ? <div className="agenda-list">{events.slice(0, 4).map((event, index) => <button type="button" className="agenda-item" key={event.id} onClick={() => onFocusEvent(event)} aria-label={`Buka agenda ${event.title}`}>
                     <div className={`agenda-date date-tone-${index % 4}`}><strong>{getEventDate(event.startsAt).getDate()}</strong><span>{new Intl.DateTimeFormat('id-ID', { month: 'short' }).format(getEventDate(event.startsAt))}</span></div>
                     <div className="agenda-detail"><strong>{event.title}</strong><span><Clock3 size={13} />{getEventDate(event.startsAt).toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' })} · {event.location || 'Sekolah'}</span></div>
-                    <button aria-label={`Lihat agenda ${event.title}`} onClick={() => onNavigate('events')}><ArrowRight size={15} /></button>
-                </article>)}</div> : loading ? <div className="empty-state is-loading"><LoadingStatus>Memuat agenda…</LoadingStatus></div> : <EmptyState message="Belum ada agenda terdekat." />}
+                    <span className="agenda-open-indicator" aria-hidden="true"><ArrowRight size={15} /></span>
+                </button>)}</div> : loading ? <div className="empty-state is-loading"><LoadingStatus>Memuat agenda…</LoadingStatus></div> : <EmptyState message="Belum ada agenda terdekat." />}
                 <button className="view-all-link" onClick={() => onNavigate('events')}>Lihat semua agenda <ArrowRight size={15} /></button>
             </section>
 
         </div>
 
-        <DashboardCalendar events={calendarEvents} onAddEvent={(date) => onAdd('event', null, { startsAt: datetimeLocalAt(date, 9) })} />
+        <DashboardCalendar events={calendarEvents} focusEventId={focusedEventId} onAddEvent={(date) => onAdd('event', null, { startsAt: datetimeLocalAt(date, 9) })} />
 
         <div className="dashboard-bottom">
             <section className="panel finance-panel">
@@ -758,12 +783,24 @@ function DataPanel({ children, className = '' }) { return <section className={`p
 
 function MembersView({ rows, classes, loading, query, setQuery, onEdit, onToggleStatus, onCreateAccess }) {
     const [filter, setFilter] = useState('Semua');
-    const visibleRows = rows.filter((row) => filter === 'Semua'
+    const [classFilter, setClassFilter] = useState('all');
+    const classRows = rows.filter((row) => classFilter === 'all'
+        || (classFilter === 'unassigned' && row.role === 'student' && !row.classId)
+        || row.classId === classFilter);
+    const visibleRows = classRows.filter((row) => filter === 'Semua'
         || (filter === 'Siswa' && row.role === 'student' && row.status !== 'inactive')
         || (filter === 'Guru' && row.role === 'teacher' && row.status !== 'inactive')
         || (filter === 'Nonaktif' && row.status === 'inactive'));
+    const countForFilter = (tab) => tab === 'Semua' ? classRows.length
+        : tab === 'Nonaktif' ? classRows.filter((row) => row.status === 'inactive').length
+            : classRows.filter((row) => row.role === (tab === 'Siswa' ? 'student' : 'teacher') && row.status !== 'inactive').length;
     return <DataPanel>
-        <div className="data-toolbar"><div className="filter-tabs" aria-label="Filter warga sekolah">{['Semua', 'Siswa', 'Guru', 'Nonaktif'].map((tab) => <button key={tab} type="button" aria-pressed={filter === tab} className={filter === tab ? 'selected' : ''} onClick={() => setFilter(tab)}>{tab}<small>{tab === 'Semua' ? rows.length : tab === 'Nonaktif' ? rows.filter((row) => row.status === 'inactive').length : rows.filter((row) => row.role === (tab === 'Siswa' ? 'student' : 'teacher') && row.status !== 'inactive').length}</small></button>)}</div><label className="search-field"><Search size={17} /><span className="sr-only">Cari warga sekolah</span><input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Cari nama atau nomor induk" /></label><button className="icon-button export-button" aria-label="Unduh daftar" onClick={() => downloadCsv(visibleRows, 'warga-sekolah.csv')}><Download size={17} /></button></div>
+        <search className="data-toolbar" aria-label="Cari dan filter warga sekolah">
+            <div className="filter-tabs" aria-label="Filter peran">{['Semua', 'Siswa', 'Guru', 'Nonaktif'].map((tab) => <button key={tab} type="button" aria-pressed={filter === tab} className={filter === tab ? 'selected' : ''} onClick={() => setFilter(tab)}>{tab}<small>{countForFilter(tab)}</small></button>)}</div>
+            <label className="member-class-filter"><span className="sr-only">Filter berdasarkan kelas</span><select className="filter-button member-class-select" name="classFilter" value={classFilter} onChange={(event) => setClassFilter(event.target.value)}><option value="all">Semua kelas</option>{classes.filter((item) => item.status !== 'inactive').map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}<option value="unassigned">Belum ditempatkan</option></select></label>
+            <label className="search-field"><Search size={17} /><span className="sr-only">Cari warga sekolah</span><input type="search" name="q" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Cari nama atau nomor induk" /></label>
+            <button type="button" className="icon-button export-button" aria-label="Unduh daftar" onClick={() => downloadCsv(visibleRows, 'warga-sekolah.csv')}><Download size={17} /></button>
+        </search>
         <div className="table-wrap"><table aria-busy={loading}><thead><tr><th>Nama</th><th>Peran</th><th>Kelas / bidang</th><th>Email</th><th>Status</th><th><span className="sr-only">Aksi</span></th></tr></thead><tbody>
             {visibleRows.map((person, index) => <tr key={person.id}><td><span className="person-cell"><span className={`avatar person-tone-${index % 5}`}>{initials(person.fullName)}</span><span><strong>{person.fullName}</strong><small>{person.nis ? `NIS ${person.nis}` : person.subject || 'Warga sekolah'}</small></span></span></td><td><span className={`role-pill ${person.role}`}>{person.role === 'student' ? 'Siswa' : 'Guru'}</span></td><td>{person.classId ? classLabel(person.classId, classes) : person.subject || '—'}</td><td>{person.email || '—'}</td><td><span className={`status-label ${person.status === 'inactive' ? 'inactive' : ''}`}><i />{person.status === 'inactive' ? 'Nonaktif' : 'Aktif'}</span></td><td><div className="member-actions"><button className="row-more" aria-label={`Ubah data ${person.fullName}`} onClick={() => onEdit(person)}><Settings2 size={16} /></button>{!person.authUid && person.email && person.status !== 'inactive' && <button className="member-status-button member-access-button" onClick={() => onCreateAccess(person)}>Buat akses</button>}<button className="member-status-button" onClick={() => onToggleStatus(person)}>{person.status === 'inactive' ? 'Aktifkan' : 'Nonaktifkan'}</button></div></td></tr>)}
             {!visibleRows.length && (loading ? <TableSkeleton columns={6} label="Memuat warga sekolah…" /> : <tr><td colSpan="6"><EmptyState message="Tidak ada warga sekolah yang cocok." /></td></tr>)}
@@ -788,18 +825,18 @@ function AttendanceView({ rows, students, classes, loading, onRecord, onEdit }) 
     </div>;
 }
 
-function PaymentsView({ rows, classes, loading, onAdd, onEdit }) {
+function PaymentsView({ rows, classes, loading, onEdit }) {
     const [filter, setFilter] = useState('semua');
     const filteredRows = rows.filter((item) => filter === 'semua' || item.status === filter);
     const paidTotal = rows.filter((item) => item.status === 'lunas').reduce((sum, item) => sum + (item.amount || 0), 0);
     const pendingCount = rows.filter((item) => item.status !== 'lunas').length;
     return <div className="content-stack">
-        <div className="finance-summary"><div className="finance-summary-copy"><span>PEMBAYARAN TERCATAT</span><strong>{formatCurrency(paidTotal)}</strong><small>Dari {rows.length} transaksi terbaru</small></div><div className="finance-separator" /><div className="finance-pending"><span className="pending-icon"><Clock3 size={18} /></span><span><strong>{pendingCount}</strong><small>Transaksi menunggu</small></span><button className="button button-on-dark" onClick={onAdd}><Plus size={16} />Catat pembayaran</button></div><div className="finance-deco" aria-hidden="true"><span /><span /><span /></div></div>
+        <div className="finance-summary"><div className="finance-summary-copy"><span>PEMBAYARAN TERCATAT</span><strong>{formatCurrency(paidTotal)}</strong><small>Dari {rows.length} transaksi terbaru</small></div><div className="finance-separator" /><div className="finance-pending"><span className="pending-icon"><Clock3 size={18} /></span><span><strong>{pendingCount}</strong><small>Transaksi menunggu</small></span></div><div className="finance-deco" aria-hidden="true"><span /><span /><span /></div></div>
         <DataPanel><div className="section-toolbar"><div><h2>Riwayat transaksi</h2><p>Pembayaran iuran dan kegiatan sekolah.</p></div><label className="sr-only" htmlFor="payment-filter">Filter transaksi</label><select id="payment-filter" className="filter-button" value={filter} onChange={(event) => setFilter(event.target.value)}><option value="semua">Semua transaksi</option><option value="lunas">Lunas</option><option value="menunggu">Menunggu</option></select></div><p className="table-scroll-cue"><ArrowRight size={13} aria-hidden="true" />Geser tabel untuk melihat kolom lainnya</p><div className="table-wrap"><table aria-busy={loading}><thead><tr><th>Siswa</th><th>Kelas</th><th>Catatan</th><th>Tanggal</th><th>Jumlah</th><th>Status</th><th><span className="sr-only">Aksi</span></th></tr></thead><tbody>{filteredRows.map((item, index) => <tr key={item.id}><td><span className="person-cell"><span className={`avatar person-tone-${index % 5}`}>{initials(item.studentName)}</span><strong>{item.studentName}</strong></span></td><td>{classLabel(item.classId, classes)}</td><td>{item.note || 'Pembayaran sekolah'}</td><td>{item.createdAt?.seconds ? formatDate(new Date(item.createdAt.seconds * 1000), { day: 'numeric', month: 'short', year: 'numeric' }) : item.createdAt?._seconds ? formatDate(new Date(item.createdAt._seconds * 1000), { day: 'numeric', month: 'short', year: 'numeric' }) : '—'}</td><td><strong>{formatCurrency(item.amount)}</strong></td><td><span className={`payment-status ${item.status === 'lunas' ? 'paid' : 'pending'}`}><span />{item.status === 'lunas' ? 'Lunas' : 'Menunggu'}</span></td><td><button className="row-more" aria-label={`Ubah pembayaran ${item.studentName}`} onClick={() => onEdit(item)}><Settings2 size={16} /></button></td></tr>)}{!filteredRows.length && (loading ? <TableSkeleton columns={7} label="Memuat transaksi…" /> : <tr><td colSpan="7"><EmptyState message="Belum ada transaksi pada filter ini." /></td></tr>)}</tbody></table></div></DataPanel>
     </div>;
 }
 
-function ReportsView({ members, attendance, payments, grades, events, assignments, auditLogs, summary, school, loading, onBackup, onRestore }) {
+function ReportsView({ members, attendance, payments, grades, events, assignments, auditLogs, summary, loading, onBackup, onRestore }) {
     const students = members.filter((member) => member.role === 'student' && member.status !== 'inactive').length;
     const activeStudentIds = new Set(members.filter((member) => member.role === 'student' && member.status !== 'inactive').map((member) => member.id));
     const today = new Date().toISOString().slice(0, 10);
@@ -810,7 +847,6 @@ function ReportsView({ members, attendance, payments, grades, events, assignment
     const averageGrade = gradePercentages.length ? Math.round(gradePercentages.reduce((sum, item) => sum + item, 0) / gradePercentages.length) : null;
     const activityRows = [...events, ...assignments.map((item) => ({ ...item, startsAt: item.dueAt, type: item.type === 'ujian' ? 'Ujian' : 'Tugas' }))];
     return <div className="reports-layout">
-        <section className="reports-intro"><span className="reports-intro-icon"><Download size={19} /></span><div><h2>Angka yang membantu melihat lebih jelas.</h2><p>Ringkasan ini dibuat dari data sekolah yang tercatat hari ini.</p></div><span className="reports-period">Semester {school?.semester || 'Ganjil'} · {school?.academicYear || schoolYear()}</span></section>
         <div className="report-cards">
             <DataPanel className="report-card"><div className="report-card-top"><span className="report-icon report-icon-mint"><Check size={17} /></span><span className="report-category">KEHADIRAN</span></div><strong>{loading ? '—' : `${students ? Math.round((present / students) * 100) : 0}%`}</strong><h2>Kehadiran hari ini</h2><p>{present} dari {students} siswa tercatat hadir.</p><button className="report-download" onClick={() => downloadCsv(attendance, 'laporan-kehadiran.csv', ['date', 'studentName', 'classId', 'status'])}><Download size={14} />Unduh CSV<ArrowRight size={14} /></button></DataPanel>
             <DataPanel className="report-card"><div className="report-card-top"><span className="report-icon report-icon-lilac"><Wallet size={17} /></span><span className="report-category">UANG KAS</span></div><strong>{loading ? '—' : formatCurrency(paid)}</strong><h2>Pembayaran lunas</h2><p>{payments.filter((item) => item.status === 'lunas').length} transaksi lunas dari {payments.length} transaksi tercatat.</p><button className="report-download" onClick={() => downloadCsv(payments, 'laporan-pembayaran.csv', ['studentName', 'classId', 'note', 'amount', 'status'])}><Download size={14} />Unduh CSV<ArrowRight size={14} /></button></DataPanel>
@@ -820,17 +856,17 @@ function ReportsView({ members, attendance, payments, grades, events, assignment
         </div>
         <AuditLogPanel rows={auditLogs} loading={loading} />
         <BackupPanel onBackup={onBackup} onRestore={onRestore} />
-        <DataPanel className="report-footnote"><ShieldCheck size={17} /><span>Laporan ini berisi data sintetis untuk demonstrasi, bukan data sekolah nyata.</span></DataPanel>
     </div>;
 }
 
-function SettingsView({ user, themeMode, onSetThemeMode, connection, onLogout }) {
+function SettingsView({ user, themeMode, onSetThemeMode, onLogout }) {
     const themeOptions = [
         { id: 'light', label: 'Terang', icon: Sun },
         { id: 'dark', label: 'Gelap', icon: Moon },
         { id: 'system', label: 'Ikuti HP', icon: Monitor },
     ];
-    return <div className="settings-layout"><DataPanel className="settings-panel"><div className="section-toolbar"><div><h2>Preferensi tampilan</h2><p>Sesuaikan ruang kerja agar nyaman digunakan.</p></div></div><div className="setting-row appearance-setting"><span className="setting-icon"><Sun size={18} /></span><span className="setting-copy"><strong>Tema tampilan</strong><small>Pilih tampilan terang, gelap, atau ikuti pengaturan perangkat.</small></span><div className="theme-segment" role="group" aria-label="Tema tampilan">{themeOptions.map(({ id, label, icon: Icon }) => <button key={id} type="button" className={`theme-option ${themeMode === id ? 'selected' : ''}`} aria-pressed={themeMode === id} onClick={() => onSetThemeMode(id)}><Icon size={15} /><span>{label}</span></button>)}</div></div><div className="setting-row"><span className="setting-icon connection-setting"><ShieldCheck size={18} /></span><span className="setting-copy"><strong>Koneksi data</strong><small>{connection === 'emulator' ? 'Supabase menyimpan data sekolah secara aman.' : connection === 'connected' ? 'Supabase terhubung.' : 'Belum tersambung ke server lokal.'}</small></span><span className={`connection-pill ${connection}`}><span className="status-light" />{connection === 'emulator' ? 'Lokal' : connection === 'connected' ? 'Terhubung' : 'Offline'}</span></div><div className="setting-row"><span className="setting-icon"><ShieldCheck size={18} /></span><span className="setting-copy"><strong>Perlindungan data</strong><small>Akses admin diverifikasi melalui Supabase Auth.</small></span><span className="setting-verified"><Check size={14} />Aktif</span></div><div className="settings-footnote">Pengguna dan data mengikuti pengaturan sekolah.</div></DataPanel><DataPanel className="account-settings"><span className="avatar avatar-large avatar-user">{initials(user?.displayName || user?.email || 'Admin Demo')}</span><h2>{user?.displayName || 'Admin Demo'}</h2><p>{user?.email || ''}</p><span className="role-pill admin">Administrator sekolah</span><button className="button button-soft logout-button" onClick={onLogout}><LogOut size={16} />Keluar dari akun sekolah</button></DataPanel></div>;
+    return <div className="settings-layout"><DataPanel className="settings-panel"><div className="section-toolbar"><div><h2>Preferensi tampilan</h2><p>Sesuaikan ruang kerja agar nyaman digunakan.</p></div></div><div className="setting-row appearance-setting"><span className="setting-icon"><Sun size={18} /></span><span className="setting-copy"><strong>Tema tampilan</strong><small>Pilih tampilan terang, gelap, atau ikuti pengaturan perangkat.</small></span><div className="theme-segment" role="group" aria-label="Tema tampilan">{themeOptions.map(({ id, label, icon: Icon }) => <button key={id} type="button" className={`theme-option ${themeMode === id ? 'selected' : ''}`} aria-pressed={themeMode === id} onClick={() => onSetThemeMode(id)}><Icon size={15} /><span>{label}</span></button>)}</div></div><div className="settings-footnote">Pengguna dan data mengikuti pengaturan sekolah.</div></DataPanel><DataPanel className="account-settings"><span className="avatar avatar-large avatar-user">{initials(user?.displayName || user?.email || 'Admin Demo')}</span><h2>{user?.displayName || 'Admin Demo'}</h2><p>{user?.email || ''}</p><span className="role-pill admin">Administrator sekolah</span><button className="button button-soft logout-button" onClick={onLogout}><LogOut size={16} />Keluar dari akun sekolah</button></DataPanel></div>;
+
 }
 
 function AccountSetupDialog({ link, onClose }) {

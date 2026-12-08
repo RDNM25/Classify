@@ -4,22 +4,57 @@ if (!process.env.VERCEL) {
   dotenv.config();
 }
 import express from 'express';
-import { checkDatabaseConnection, FieldValue, db } from './supabaseDb.js';
+import { db, FieldValue } from './supabaseStore.js';
 import { supabaseAuth } from './supabaseAdmin.js';
+import { buildDemoData } from '../scripts/demo-data.js';
 
 const app = express();
 const port = Number(process.env.API_PORT || 8787);
 app.use(express.json({ limit: '5mb' }));
 
+const productionDemoSchoolId = 'demo-school';
+let productionDemoSchoolReady;
 const holidayCache = new Map();
 
-app.get('/api/health', async (_req, res) => {
-  try {
-    await checkDatabaseConnection();
-    res.json({ ok: true, mode: 'supabase' });
-  } catch {
-    res.status(503).json({ ok: false, mode: 'supabase' });
+async function seedProductionDemoSchool() {
+  const sample = buildDemoData({ actorUid: 'classify-production-demo' });
+  const school = db.collection('schools').doc(productionDemoSchoolId);
+  const seedMarker = school.collection('_system').doc('sample-data-v1');
+  if ((await seedMarker.get()).exists) return;
+  const entries = Object.entries(sample.collections).flatMap(([collection, records]) => records.map((record) => {
+    const { id, ...data } = record;
+    return { ref: school.collection(collection).doc(id), data };
+  }));
+
+  await school.set({ ...sample.school, updatedAt: FieldValue.serverTimestamp() }, { merge: true });
+  const batch = db.batch();
+  entries.forEach((entry) => batch.create(entry.ref, entry.data));
+  batch.create(seedMarker, {
+    version: 1,
+    seededAt: FieldValue.serverTimestamp(),
+    recordCounts: Object.fromEntries(Object.entries(sample.collections).map(([name, records]) => [name, records.length])),
+  });
+  await batch.commit();
+}
+
+function ensureProductionDemoSchool() {
+  if (!productionDemoSchoolReady) {
+    productionDemoSchoolReady = seedProductionDemoSchool().catch((error) => {
+      productionDemoSchoolReady = undefined;
+      throw error;
+    });
   }
+  return productionDemoSchoolReady;
+}
+
+app.get('/api/health', async (_req, res, next) => {
+  const firebaseProjectId = process.env.FIREBASE_PROJECT_ID || process.env.VITE_FIREBASE_PROJECT_ID;
+  const productionDemo = Boolean(process.env.VERCEL && firebaseProjectId === 'classify-63510');
+  try {
+    await db.healthCheck();
+    if (productionDemo) await ensureProductionDemoSchool();
+    res.json({ ok: true, mode: 'supabase', demoDataReady: Boolean(productionDemo) });
+  } catch (error) { next(error); }
 });
 
 async function requireSchoolAdmin(req, res, next) {
@@ -31,6 +66,7 @@ async function requireSchoolAdmin(req, res, next) {
     if (claims.role !== 'school-admin' || !claims.schoolId) {
       return res.status(403).json({ error: 'Akses khusus administrator sekolah.' });
     }
+    if (process.env.VERCEL && claims.schoolId === productionDemoSchoolId) await ensureProductionDemoSchool();
     req.admin = { uid: claims.uid, email: claims.email, schoolId: claims.schoolId };
     next();
   } catch {
@@ -39,6 +75,20 @@ async function requireSchoolAdmin(req, res, next) {
 }
 
 app.use('/api', (req, res, next) => req.path === '/health' ? next() : requireSchoolAdmin(req, res, next));
+
+// Vercel routes the backup URLs through the existing resource functions to stay
+// within the Hobby plan's serverless-function limit. Restore the original API
+// paths when that rewrite target reaches this Express app.
+app.use((req, _res, next) => {
+  const aliases = {
+    '/api/resources/backup': '/api/backup',
+    '/api/resources/backup/restore': '/api/backup/restore',
+  };
+  const originalPath = req.path;
+  const aliasedPath = aliases[originalPath];
+  if (aliasedPath) req.url = `${aliasedPath}${req.url.slice(originalPath.length)}`;
+  next();
+});
 
 const schoolRef = (req, collection) => db.collection('schools').doc(req.admin.schoolId).collection(collection);
 const asRecord = (doc) => ({ id: doc.id, ...doc.data() });
@@ -72,6 +122,7 @@ function badRequest(message) {
 
 function parseDate(value) {
   if (value instanceof Date) return Number.isNaN(value.valueOf()) ? null : value;
+  if (value && typeof value.toDate === 'function') return parseDate(value.toDate());
   if (typeof value !== 'string' || !value.trim()) return null;
   const date = new Date(value);
   return Number.isNaN(date.valueOf()) ? null : date;
@@ -287,14 +338,14 @@ app.get('/api/dashboard', async (req, res, next) => {
     currentMonthStart.setDate(1);
     currentMonthStart.setHours(0, 0, 0, 0);
     const monthAmount = payments
-      .filter((item) => item.status === 'lunas' && item.createdAt?.toDate?.() >= currentMonthStart)
+      .filter((item) => item.status === 'lunas' && parseDate(item.createdAt) >= currentMonthStart)
       .reduce((sum, item) => sum + (Number(item.amount) || 0), 0);
-    const upcomingEvents = eventsSnap.docs.map(asRecord).filter((event) => event.startsAt?.toDate?.() >= now);
+    const upcomingEvents = eventsSnap.docs.map(asRecord).filter((event) => parseDate(event.startsAt) >= now);
     const upcomingAssignments = assignmentsSnap.docs.map(asRecord)
-      .filter((assignment) => assignment.dueAt?.toDate?.() >= now)
+      .filter((assignment) => parseDate(assignment.dueAt) >= now)
       .map((assignment) => ({ ...assignment, startsAt: assignment.dueAt, type: assignment.type === 'ujian' ? 'Ujian' : 'Tugas', location: assignment.className || 'Ruang kelas' }));
     const upcoming = [...upcomingEvents, ...upcomingAssignments]
-      .sort((a, b) => a.startsAt.toDate().valueOf() - b.startsAt.toDate().valueOf())
+      .sort((a, b) => parseDate(a.startsAt).valueOf() - parseDate(b.startsAt).valueOf())
       .slice(0, 4);
     res.json({
       totals: { users: activeStudentCount + activeTeacherCount, students: activeStudentCount, teachers: activeTeacherCount, classes: classesSnap.size },
@@ -302,12 +353,12 @@ app.get('/api/dashboard', async (req, res, next) => {
       attendance: {
         todayPresent: todayAttendance.filter((item) => item.status === 'hadir').length,
         todayRecorded: todayAttendance.length,
-        history: [...byDay.values()].sort((a, b) => a.date.localeCompare(b.date)).slice(-7),
+        history: [...byDay.values()].sort((a, b) => a.date.localeCompare(b.date)).slice(-90),
       },
       payments: payments.slice(0, 8),
       finance: { paidAmount, pendingAmount, monthAmount, paidCount: payments.filter((item) => item.status === 'lunas').length, pendingCount: payments.filter((item) => item.status !== 'lunas').length },
       upcomingEvents: upcoming,
-      notificationCount: eventsSnap.docs.filter((event) => event.type === 'Pengumuman' && event.startsAt?.toDate?.() >= now).length,
+      notificationCount: eventsSnap.docs.filter((event) => event.type === 'Pengumuman' && parseDate(event.startsAt) >= now).length,
     });
   } catch (error) { next(error); }
 });
@@ -407,6 +458,58 @@ app.post('/api/members/:id/account', async (req, res, next) => {
 
 app.get('/api/classes', async (req, res, next) => {
   try {
+    const statsFor = cleanString(req.query.statsFor, 100);
+    if (statsFor) {
+      const classSnapshot = await schoolRef(req, 'classes').doc(statsFor).get();
+      if (!classSnapshot.exists) return res.status(404).json({ error: 'Kelas tidak ditemukan.' });
+
+      const [membersSnap, attendanceSnap, gradesSnap, paymentsSnap] = await Promise.all([
+        schoolRef(req, 'members').where('classId', '==', statsFor).get(),
+        schoolRef(req, 'attendance').where('classId', '==', statsFor).get(),
+        schoolRef(req, 'grades').where('classId', '==', statsFor).get(),
+        schoolRef(req, 'payments').where('classId', '==', statsFor).get(),
+      ]);
+
+      const students = membersSnap.docs.map(asRecord).filter((member) => member.role === 'student' && member.status !== 'inactive');
+      const today = new Date();
+      today.setUTCHours(0, 0, 0, 0);
+      const periodStart = new Date(today);
+      periodStart.setUTCDate(periodStart.getUTCDate() - 29);
+      const periodStartDate = periodStart.toISOString().slice(0, 10);
+      const periodEndDate = today.toISOString().slice(0, 10);
+      const recentAttendance = attendanceSnap.docs.map(asRecord).filter((entry) => (
+        typeof entry.date === 'string' && entry.date >= periodStartDate && entry.date <= periodEndDate
+      ));
+      const presentCount = recentAttendance.filter((entry) => entry.status === 'hadir').length;
+
+      const grades = gradesSnap.docs.map(asRecord).map((grade) => ({
+        score: Number(grade.score),
+        maxScore: Number(grade.maxScore || 100),
+      })).filter((grade) => Number.isFinite(grade.score) && grade.score >= 0 && Number.isFinite(grade.maxScore) && grade.maxScore > 0);
+      const averagePercent = grades.length
+        ? Math.round(grades.reduce((total, grade) => total + (grade.score / grade.maxScore * 100), 0) / grades.length)
+        : null;
+
+      const payments = paymentsSnap.docs.map(asRecord);
+      const paidPayments = payments.filter((payment) => payment.status === 'lunas');
+      const paidAmount = paidPayments.reduce((total, payment) => total + (Number.isFinite(Number(payment.amount)) ? Number(payment.amount) : 0), 0);
+
+      return res.json({
+        class: asRecord(classSnapshot),
+        stats: {
+          studentCount: students.length,
+          attendance: {
+            periodDays: 30,
+            recordCount: recentAttendance.length,
+            presentCount,
+            rate: recentAttendance.length ? Math.round((presentCount / recentAttendance.length) * 100) : null,
+          },
+          grades: { count: grades.length, averagePercent },
+          payments: { transactionCount: payments.length, paidCount: paidPayments.length, paidAmount },
+        },
+      });
+    }
+
     const [classesSnap, studentsSnap] = await Promise.all([
       schoolRef(req, 'classes').orderBy('name').get(),
       schoolRef(req, 'members').where('role', '==', 'student').get(),

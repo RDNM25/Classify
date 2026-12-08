@@ -1,5 +1,5 @@
-import { useEffect, useState } from 'react';
-import { ArrowRight, BookOpen, CalendarDays, Check, Clock3, Download, FileUp, Plus, Users } from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
+import { ArrowRight, BarChart3, BookOpen, CalendarDays, Check, Clock3, Download, FileUp, MoreHorizontal, Plus, Users, Wallet, X } from 'lucide-react';
 import TableSkeleton from './components/TableSkeleton.jsx';
 import LoadingStatus from './components/LoadingStatus.jsx';
 
@@ -53,21 +53,66 @@ const resourceConfig = {
     },
 };
 
-export function ClassManagementView({ rows, students, loading, onEdit, onManageStudents }) {
+export function ClassManagementView({ rows, students, loading, onEdit, onManageStudents, onViewStats }) {
     const assignedCount = students.filter((student) => student.status !== 'inactive' && student.classId).length;
     return <div className="classes-view">
         <div className="class-summary-row"><div><span className="class-summary-number">{rows.length}</span><span>kelas terdaftar</span></div><p>{assignedCount} siswa telah ditempatkan dalam kelas.</p><span className="summary-flower" aria-hidden="true">✳</span></div>
         {rows.length ? <div className="class-grid">{rows.map((item, index) => {
             const roster = students.filter((student) => student.status !== 'inactive' && student.classId === item.id);
             return <article className={`class-card class-card-${item.accent || ['lavender', 'mint', 'peach', 'blue'][index % 4]}`} key={item.id}>
-                <div className="class-card-top"><span className="class-card-icon"><BookOpen size={18} /></span><button className="button button-quiet class-edit-button" onClick={() => onEdit(item)}>Edit kelas</button></div>
+                <div className="class-card-top"><span className="class-card-icon"><BookOpen size={18} /></span><button type="button" className="class-menu-trigger" aria-label={`Edit kelas ${item.name}`} title="Edit kelas" onClick={() => onEdit(item)}><MoreHorizontal size={20} /></button></div>
                 <span className="class-grade">{item.grade || 'Tingkat belum ditentukan'} · {item.academicYear || '2026/2027'}</span><h2>{item.name}</h2><div className="class-card-divider" />
                 <div className="class-card-info"><span><Users size={15} />{roster.length} siswa aktif</span><span>{item.homeroomTeacher || 'Wali kelas belum ditentukan'}</span></div>
                 <ClassRoster roster={roster} />
-                <button className="class-assign-link" onClick={onManageStudents}>Kelola penempatan siswa <ArrowRight size={14} /></button>
+                <div className="class-card-actions">
+                    <button type="button" className="class-assign-link" onClick={onManageStudents}>Kelola penempatan siswa <ArrowRight size={14} /></button>
+                    <button type="button" className="class-assign-link class-stats-action" onClick={() => onViewStats(item)}><span><BarChart3 size={15} />Lihat statistik kelas</span><ArrowRight size={14} /></button>
+                </div>
             </article>;
         })}</div> : <div className="empty-panel">{loading ? <LoadingStatus>Memuat kelas…</LoadingStatus> : <span>Belum ada kelas yang ditambahkan.</span>}</div>}
     </div>;
+}
+
+export function ClassStatsDialog({ record, stats, loading, error, onClose, onRetry }) {
+    const ref = useRef(null);
+    useEffect(() => {
+        const dialog = ref.current;
+        if (!dialog?.open) dialog?.showModal();
+    }, []);
+
+    const attendance = stats?.attendance;
+    const grades = stats?.grades;
+    const payments = stats?.payments;
+    const formatCurrency = (amount) => new Intl.NumberFormat('id-ID', { style: 'currency', currency: 'IDR', maximumFractionDigits: 0 }).format(amount || 0);
+
+    return <dialog className="dialog class-stats-dialog" ref={ref} aria-labelledby="class-stats-title" onClose={onClose}>
+        <div className="dialog-heading class-stats-heading">
+            <div><span className="dialog-icon"><BarChart3 size={19} /></span><h1 id="class-stats-title">Statistik {record.name}</h1><p>{record.grade || 'Tingkat belum ditentukan'} · {record.academicYear || '2026/2027'}</p></div>
+            <button className="icon-button" type="button" autoFocus aria-label="Tutup statistik kelas" onClick={() => ref.current?.close()}><X size={18} /></button>
+        </div>
+        <div className="class-stats-content" aria-busy={loading}>
+            {loading && <div className="class-stats-loading"><LoadingStatus>Memuat statistik kelas…</LoadingStatus></div>}
+            {error && <div className="class-stats-error" role="alert"><span>{error}</span><button className="button button-quiet" type="button" onClick={onRetry}>Coba lagi</button></div>}
+            {!loading && !error && stats && <>
+                <div className="class-stats-grid">
+                    <ClassStatCard icon={Users} title="Siswa aktif" value={stats.studentCount} detail="siswa aktif di kelas ini" />
+                    <ClassStatCard icon={CalendarDays} title="Kehadiran · 30 hari" value={attendance?.rate == null ? '—' : `${attendance.rate}%`} detail={attendance?.recordCount ? `${attendance.presentCount} hadir dari ${attendance.recordCount} catatan` : 'Belum ada catatan kehadiran'} />
+                    <ClassStatCard icon={BookOpen} title="Rata-rata nilai" value={grades?.averagePercent == null ? '—' : `${grades.averagePercent}%`} detail={grades?.count ? `dari ${grades.count} penilaian tercatat` : 'Belum ada nilai yang dicatat'} />
+                    <ClassStatCard icon={Wallet} title="Pembayaran lunas" value={payments?.transactionCount ? formatCurrency(payments.paidAmount) : '—'} detail={payments?.transactionCount ? `${payments.paidCount} lunas dari ${payments.transactionCount} transaksi` : 'Belum ada transaksi pembayaran'} />
+                </div>
+                <p className="class-stats-note">Kehadiran memakai catatan 30 hari terakhir. Rata-rata nilai dihitung sebagai persentase dari nilai maksimal setiap penilaian. Pembayaran hanya menjumlahkan transaksi berstatus lunas.</p>
+            </>}
+        </div>
+        <div className="dialog-actions class-stats-actions"><button className="button button-quiet" type="button" onClick={() => ref.current?.close()}>Tutup</button></div>
+    </dialog>;
+}
+
+function ClassStatCard({ icon: Icon, title, value, detail }) {
+    return <section className="class-stat-card" aria-label={title}>
+        <div className="class-stat-heading"><span className="class-stat-icon" aria-hidden="true"><Icon size={17} /></span><h2>{title}</h2></div>
+        <strong>{value}</strong>
+        <p>{detail}</p>
+    </section>;
 }
 
 function ClassRoster({ roster }) {

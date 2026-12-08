@@ -9,7 +9,7 @@
   "scripts": {
     "dev": "vite --host 127.0.0.1",
     "dev:local": "concurrently -n api,vite -c magenta,blue \"node --watch server/index.js\" \"vite --host 127.0.0.1\"",
-    "emulators": "firebase emulators:start --only auth,firestore --project demo-tugasnih-admin",
+    "emulators": "firebase emulators:start --only auth --project demo-tugasnih-admin",
     "seed:emulator": "node scripts/seed-emulator.js",
     "api": "node server/index.js",
     "migrate:firebase": "node scripts/migrate-firebase-to-supabase.js",
@@ -18,12 +18,13 @@
   },
   "dependencies": {
     "@fontsource-variable/manrope": "^5.3.2",
-    "@supabase/supabase-js": "^2.120.0",
+    "@supabase/supabase-js": "2.120.0",
     "dotenv": "^18.0.10",
     "express": "^5.3.0",
     "firebase": "^13.4.0",
     "firebase-admin": "^14.5.1",
     "gsap": "^3.15.1",
+    "jose": "6.3.1",
     "lenis": "^1.3.30",
     "lucide-react": "^1.88.0",
     "motion": "^15.0.1",

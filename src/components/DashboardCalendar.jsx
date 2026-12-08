@@ -26,7 +26,7 @@ function holidayTypeLabel(type = '') {
     return type.toLocaleLowerCase('id-ID').includes('cuti') ? 'Cuti bersama' : 'Libur nasional';
 }
 
-export default function DashboardCalendar({ events = [], onAddEvent }) {
+export default function DashboardCalendar({ events = [], focusEventId, onAddEvent }) {
     const today = new Date();
     const [visibleMonth, setVisibleMonth] = useState(() => new Date(today.getFullYear(), today.getMonth(), 1));
     const [selectedDate, setSelectedDate] = useState(() => new Date(today.getFullYear(), today.getMonth(), today.getDate()));
@@ -34,6 +34,7 @@ export default function DashboardCalendar({ events = [], onAddEvent }) {
     const [holidays, setHolidays] = useState([]);
     const [holidaySource, setHolidaySource] = useState('');
     const [holidayState, setHolidayState] = useState('loading');
+    const [highlightedEventId, setHighlightedEventId] = useState(null);
     const visibleYear = visibleMonth.getFullYear();
 
     useEffect(() => {
@@ -87,6 +88,33 @@ export default function DashboardCalendar({ events = [], onAddEvent }) {
     const selectedKey = dateKey(selectedDate);
     const selectedEvents = eventsByDate.get(selectedKey) || [];
     const selectedHolidays = holidaysByDate.get(selectedKey) || [];
+
+    useEffect(() => {
+        if (!focusEventId) return;
+        const event = events.find((item) => item.id === focusEventId);
+        const eventDate = event && asDate(event.startsAt);
+        if (!eventDate) return;
+        setHighlightedEventId(focusEventId);
+        setVisibleMonth(new Date(eventDate.getFullYear(), eventDate.getMonth(), 1));
+        setSelectedDate(new Date(eventDate.getFullYear(), eventDate.getMonth(), eventDate.getDate()));
+    }, [events, focusEventId]);
+
+    useEffect(() => {
+        if (!focusEventId) return;
+        const frame = window.requestAnimationFrame(() => {
+            const target = document.getElementById(`dashboard-event-${focusEventId}`);
+            if (!target) return;
+            target?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+            target?.focus({ preventScroll: true });
+        });
+        return () => window.cancelAnimationFrame(frame);
+    }, [focusEventId, selectedKey]);
+
+    useEffect(() => {
+        if (!highlightedEventId) return undefined;
+        const timer = window.setTimeout(() => setHighlightedEventId(null), 5000);
+        return () => window.clearTimeout(timer);
+    }, [highlightedEventId]);
 
     const moveMonth = (offset) => {
         const nextMonth = new Date(visibleYear, visibleMonth.getMonth() + offset, 1);
@@ -176,7 +204,7 @@ export default function DashboardCalendar({ events = [], onAddEvent }) {
                         {selectedEvents.map((event) => {
                             const eventDate = asDate(event.startsAt);
                             return (
-                                <article className="calendar-detail-item" key={event.id}>
+                                <article id={`dashboard-event-${event.id}`} className={`calendar-detail-item ${highlightedEventId === event.id ? 'calendar-event-focused' : ''}`} key={event.id} tabIndex="-1">
                                     <span className="calendar-detail-icon"><CalendarDays size={17} /></span>
                                     <span className="calendar-detail-copy"><small>{event.type || 'Kegiatan sekolah'}</small><strong>{event.title}</strong><span><Clock3 size={13} />{eventDate ? timeFormatter.format(eventDate) : 'Waktu belum ditentukan'}<MapPin size={13} />{event.location || 'Sekolah'}</span></span>
                                 </article>

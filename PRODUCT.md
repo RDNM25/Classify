@@ -8,7 +8,7 @@ web
 
 ## Stack
 
-React, JavaScript, and Vite. Local prototype first. Firebase Firestore is the requested data service; the local development path uses the Firebase Emulator Suite because this workspace has no live Firebase project configuration or CLI login.
+React, JavaScript, and Vite. Supabase Postgres stores school data behind the server API. Firebase Authentication remains the sign-in provider while existing accounts are in use; Firebase Auth Emulator supports local sign-in.
 
 ## Users
 
@@ -33,7 +33,8 @@ The admin portal is used by Indonesian schools to set up academic years, classes
 - The student app reference includes schedules, assignments, exams, reminders, grades, flashcards, and a PDF bookshelf. Those student study tools are outside the admin portal's core scope.
 - The interface language is Indonesian, as confirmed by the user.
 - The user selected React, JavaScript, Vite, and a local prototype workflow.
-- Firebase Firestore is requested. A live project ID, web app configuration, service account, and production database region are not available in this workspace; production connection remains open.
+- Supabase project `Classify` is connected for application data through the server-only secret key; database tables have RLS enabled.
+- Firebase Authentication remains active for user identity and custom claims. Historical Firebase Firestore data still needs a separate export/import before the Firebase project can be retired.
 - Any prototype records and dashboard totals are synthetic and must be labeled as demo data.
 
 ## Evidence on Hand
