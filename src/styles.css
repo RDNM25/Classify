@@ -1430,7 +1430,9 @@ select:not([multiple]):not([size]).member-class-select {
     select:not([multiple]):not([size]):open::picker-icon { rotate: 180deg; }
 
     select:not([multiple]):not([size])::picker(select) {
-      min-width: max(100%, 12rem);
+      box-sizing: border-box;
+      width: anchor-size(width);
+      min-width: 12rem;
       max-width: min(90vw, 26rem);
       max-height: min(50vh, 22rem);
       margin-block-start: 6px;
