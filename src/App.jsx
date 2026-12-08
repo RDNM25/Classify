@@ -1,5 +1,9 @@
 import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
+import gsap from 'gsap';
+import { ScrollTrigger } from 'gsap/ScrollTrigger';
+import Lenis from 'lenis';
+import { motion, useReducedMotion } from 'motion/react';
 import {
     ArrowDownLeft, ArrowDownRight, ArrowRight, Bell, BookOpen, CalendarDays, Check,
     ChevronDown, ChevronRight, Clock3, ClipboardList, Download,
@@ -16,6 +20,7 @@ import LoadingStatus from './components/LoadingStatus.jsx';
 
 const AttendanceChart = lazy(() => import('./components/AttendanceChart.jsx'));
 const FinanceDonut = lazy(() => import('./components/FinanceDonut.jsx'));
+gsap.registerPlugin(ScrollTrigger);
 
 const navigation = [
     { id: 'dashboard', label: 'Ringkasan', icon: LayoutDashboard, group: 'Menu utama' },
@@ -62,6 +67,8 @@ function App() {
     const [sidebarMenuQuery, setSidebarMenuQuery] = useState('');
     const sidebarSearchRef = useRef(null);
     const sidebarRef = useRef(null);
+    const topbarRef = useRef(null);
+    const reduceMotion = useReducedMotion();
     const pageTitleRef = useRef(null);
     const sidebarCloseRef = useRef(null);
     const mobileMenuButtonRef = useRef(null);
@@ -81,6 +88,30 @@ function App() {
     const [loginPassword, setLoginPassword] = useState(useDemoCredentials ? 'TugasNih2026!' : '');
     const [loginError, setLoginError] = useState('');
     const [loginBusy, setLoginBusy] = useState(false);
+
+    useEffect(() => {
+        if (!user || reduceMotion) return undefined;
+        const lenis = new Lenis({ duration: 1.05, allowNestedScroll: true, autoRaf: false });
+        const onScroll = () => ScrollTrigger.update();
+        const tick = (time) => lenis.raf(time * 1000);
+        lenis.on('scroll', onScroll);
+        gsap.ticker.add(tick);
+        return () => {
+            gsap.ticker.remove(tick);
+            lenis.off('scroll', onScroll);
+            lenis.destroy();
+        };
+    }, [user, reduceMotion]);
+
+    useEffect(() => {
+        if (!user || !topbarRef.current || reduceMotion) return undefined;
+        const context = gsap.context(() => {
+            gsap.fromTo(topbarRef.current,
+                { borderTopLeftRadius: 24, borderTopRightRadius: 24, boxShadow: '0 0 0 rgb(0 0 0 / 0)' },
+                { borderTopLeftRadius: 0, borderTopRightRadius: 0, boxShadow: '0 12px 28px rgb(0 0 0 / 18%)', ease: 'none', scrollTrigger: { trigger: document.documentElement, start: 'top top', end: '+=100', scrub: 0.5 } });
+        });
+        return () => context.revert();
+    }, [user, reduceMotion]);
 
     useEffect(() => {
         const media = window.matchMedia?.('(prefers-color-scheme: dark)');
@@ -469,10 +500,10 @@ function App() {
             </aside>
 
             <main className="main-area" inert={isMobileViewport && mobileNavOpen}>
-                <header className="topbar">
+                <header ref={topbarRef} className="topbar">
                     <div className="topbar-start">
                         <button ref={mobileMenuButtonRef} type="button" className="icon-button mobile-menu" aria-label="Buka navigasi" aria-controls="classify-sidebar" aria-expanded={mobileNavOpen} onClick={() => setMobileNavOpen(true)}><Menu size={20} aria-hidden="true" /></button>
-                        <div className="breadcrumbs"><span>Portal sekolah</span><ChevronRight size={14} /><strong>{currentTitle}</strong></div>
+                        <motion.div key={activePage} className="breadcrumbs" initial={reduceMotion ? false : { opacity: 0.55, y: 4 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: reduceMotion ? 0 : 0.25, ease: 'easeOut' }}><span>Portal sekolah</span><ChevronRight size={14} /><strong>{currentTitle}</strong></motion.div>
                     </div>
                     <div className="topbar-actions">
                         <span className={`connection-pill ${connection}`}><span className="status-light" />{connection === 'emulator' ? 'Firebase lokal' : connection === 'connected' ? 'Terhubung' : connection === 'offline' ? 'Tidak terhubung' : 'Menyambungkan'}</span>
