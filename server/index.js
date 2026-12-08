@@ -346,7 +346,7 @@ app.get('/api/dashboard', async (req, res, next) => {
       attendance: {
         todayPresent: todayAttendance.filter((item) => item.status === 'hadir').length,
         todayRecorded: todayAttendance.length,
-        history: [...byDay.values()].sort((a, b) => a.date.localeCompare(b.date)).slice(-7),
+        history: [...byDay.values()].sort((a, b) => a.date.localeCompare(b.date)).slice(-90),
       },
       payments: payments.slice(0, 8),
       finance: { paidAmount, pendingAmount, monthAmount, paidCount: payments.filter((item) => item.status === 'lunas').length, pendingCount: payments.filter((item) => item.status !== 'lunas').length },

@@ -64,8 +64,6 @@ function App() {
     const [mobileNavOpen, setMobileNavOpen] = useState(false);
     const [isMobileViewport, setIsMobileViewport] = useState(() => window.matchMedia?.('(max-width: 760px)').matches ?? false);
     const [sidebarExpanded, setSidebarExpanded] = useState(() => localStorage.getItem('classify-sidebar-mode') !== 'collapsed');
-    const [sidebarMenuQuery, setSidebarMenuQuery] = useState('');
-    const sidebarSearchRef = useRef(null);
     const sidebarRef = useRef(null);
     const topbarRef = useRef(null);
     const reduceMotion = useReducedMotion();
@@ -76,6 +74,7 @@ function App() {
     const [connection, setConnection] = useState('checking');
     const [school, setSchool] = useState(null);
     const [dashboard, setDashboard] = useState(null);
+    const [focusedEventId, setFocusedEventId] = useState(null);
     const [pageData, setPageData] = useState({});
     const [loading, setLoading] = useState(false);
     const [pageError, setPageError] = useState('');
@@ -263,11 +262,9 @@ function App() {
         const update = () => flushSync(() => {
             setActivePage(page);
             setMobileNavOpen(false);
-            setSidebarMenuQuery('');
         });
         if (page === activePage) {
             setMobileNavOpen(false);
-            setSidebarMenuQuery('');
             return;
         }
 
@@ -286,7 +283,6 @@ function App() {
 
         setActivePage(page);
         setMobileNavOpen(false);
-        setSidebarMenuQuery('');
         window.requestAnimationFrame(() => pageTitleRef.current?.focus({ preventScroll: true }));
     };
 
@@ -402,14 +398,6 @@ function App() {
     if (!user) return <LoginScreen email={loginEmail} setEmail={setLoginEmail} password={loginPassword} setPassword={setLoginPassword} onSubmit={handleLogin} error={loginError} busy={loginBusy} darkMode={darkMode} onToggleTheme={() => setThemeMode(darkMode ? 'light' : 'dark')} />;
 
     const titleForHeader = school?.name || 'SMA Cendekia Nusantara';
-    const normalizedSidebarQuery = sidebarMenuQuery.trim().toLocaleLowerCase('id-ID');
-    const visibleNavigation = navigation.filter((item) => `${item.label} ${item.group}`.toLocaleLowerCase('id-ID').includes(normalizedSidebarQuery));
-    const showSettingsLink = !normalizedSidebarQuery || 'pengaturan'.includes(normalizedSidebarQuery);
-    const hasSidebarResults = visibleNavigation.length > 0 || showSettingsLink;
-    const revealSidebarSearch = () => {
-        setSidebarExpanded(true);
-        window.requestAnimationFrame(() => sidebarSearchRef.current?.focus());
-    };
     const handleSidebarKeyDown = (event) => {
         if (!isMobileViewport || !mobileNavOpen) return;
         if (event.key === 'Escape') {
@@ -459,18 +447,9 @@ function App() {
                 </button>
 
                 <div className="sidebar-nav-content" id="classify-sidebar-navigation">
-                    <label className="sidebar-search-field">
-                        <Search size={17} aria-hidden="true" />
-                        <span className="sr-only">Cari menu</span>
-                        <input ref={sidebarSearchRef} type="search" value={sidebarMenuQuery} onChange={(event) => setSidebarMenuQuery(event.target.value)} placeholder="Cari menu" />
-                    </label>
-                    <button type="button" className="icon-button sidebar-search-compact" aria-label="Cari menu" title="Cari menu" onClick={revealSidebarSearch}>
-                        <Search size={18} aria-hidden="true" />
-                    </button>
                     <div className="sidebar-menu-scroll">
                         {['Menu utama', 'Operasional'].map((group) => {
-                            const items = visibleNavigation.filter((item) => item.group === group);
-                            if (!items.length) return null;
+                            const items = navigation.filter((item) => item.group === group);
                             return <div className="nav-group" key={group}>
                                 <p className="nav-heading"><span className={`nav-group-dot ${group === 'Menu utama' ? 'nav-group-dot-plum' : 'nav-group-dot-mint'}`} aria-hidden="true" /><span>{group}</span></p>
                                 <nav aria-label={`Navigasi ${group.toLocaleLowerCase('id-ID')}`}>
@@ -483,14 +462,13 @@ function App() {
                                 </nav>
                             </div>;
                         })}
-                        {!hasSidebarResults && <p className="nav-empty">Menu tidak ditemukan.</p>}
                     </div>
                 </div>
 
                 <div className="sidebar-bottom">
-                    {showSettingsLink && <button type="button" className={`nav-link settings-nav-link ${activePage === 'settings' ? 'active' : ''}`} onClick={() => navigateTo('settings')} aria-label={!sidebarExpanded ? 'Pengaturan' : undefined} title={!sidebarExpanded ? 'Pengaturan' : undefined} aria-current={activePage === 'settings' ? 'page' : undefined}>
+                    <button type="button" className={`nav-link settings-nav-link ${activePage === 'settings' ? 'active' : ''}`} onClick={() => navigateTo('settings')} aria-label={!sidebarExpanded ? 'Pengaturan' : undefined} title={!sidebarExpanded ? 'Pengaturan' : undefined} aria-current={activePage === 'settings' ? 'page' : undefined}>
                         <Settings2 size={18} strokeWidth={1.9} aria-hidden="true" /><span>Pengaturan</span>
-                    </button>}
+                    </button>
                     <button type="button" className="account-row" onClick={handleLogout} title={`Keluar dari akun ${user?.displayName || 'Admin Demo'}`}>
                         <span className="avatar avatar-user">{initials(user?.displayName || user?.email || 'Admin Demo')}</span>
                         <span><strong>{user?.displayName || 'Admin Demo'}</strong><small>Admin sekolah</small></span>
@@ -506,10 +484,7 @@ function App() {
                         <motion.div key={activePage} className="breadcrumbs" initial={reduceMotion ? false : { opacity: 0.55, y: 4 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: reduceMotion ? 0 : 0.25, ease: 'easeOut' }}><span>Portal sekolah</span><ChevronRight size={14} /><strong>{currentTitle}</strong></motion.div>
                     </div>
                     <div className="topbar-actions">
-                        <span className={`connection-pill ${connection}`}><span className="status-light" />{connection === 'emulator' ? 'Firebase lokal' : connection === 'connected' ? 'Terhubung' : connection === 'offline' ? 'Tidak terhubung' : 'Menyambungkan'}</span>
-                        <button className="icon-button theme-button" aria-label={darkMode ? 'Aktifkan mode terang' : 'Aktifkan mode gelap'} title={darkMode ? 'Mode gelap aktif' : 'Mode terang aktif'} onClick={() => setThemeMode(darkMode ? 'light' : 'dark')}>{darkMode ? <Sun size={18} /> : <Moon size={18} />}</button>
                         <button className={`icon-button notification-button ${dashboard?.notificationCount ? 'has-notifications' : ''}`} aria-label={`Notifikasi${dashboard?.notificationCount ? `, ${dashboard.notificationCount} pengumuman` : ''}`} onClick={() => { navigateTo('events'); setNotice(dashboard?.notificationCount ? `${dashboard.notificationCount} pengumuman tersedia di kalender akademik.` : 'Belum ada pengumuman baru.'); }}><Bell size={18} />{dashboard?.notificationCount > 0 && <span className="notification-dot" />}</button>
-                        <span className="avatar avatar-user topbar-avatar" aria-label={user?.displayName || 'Admin sekolah'}>{initials(user?.displayName || user?.email || 'Admin')}</span>
                     </div>
                 </header>
 
@@ -529,15 +504,15 @@ function App() {
                     {pageError && <div className="error-banner" role="alert"><span>{pageError}</span><button className="text-button" onClick={loadCurrentPage}>Coba lagi</button></div>}
 
                     <div className="workspace-view">
-                        {activePage === 'dashboard' && <DashboardView data={dashboard} calendarEvents={pageData.calendarEvents || []} loading={loading} onNavigate={navigateTo} onAdd={openDialog} />}
+                        {activePage === 'dashboard' && <DashboardView data={dashboard} calendarEvents={pageData.calendarEvents || []} focusedEventId={focusedEventId} loading={loading} onNavigate={navigateTo} onAdd={openDialog} onFocusEvent={(event) => { setFocusedEventId(event.id); document.getElementById('dashboard-calendar-title')?.scrollIntoView({ behavior: 'smooth', block: 'start' }); }} />}
                         {activePage === 'members' && <MembersView rows={pageData.members || []} classes={pageData.classes || []} loading={loading} query={searchQuery} setQuery={setSearchQuery} onEdit={(record) => openDialog('member', record)} onToggleStatus={toggleMemberStatus} onCreateAccess={createMemberAccess} />}
                         {activePage === 'classes' && <ClassManagementView rows={pageData.classes || []} students={pageData.students || []} loading={loading} onEdit={(record) => openDialog('class', record)} onManageStudents={() => { setSearchQuery(''); navigateTo('members'); }} />}
                         {activePage === 'attendance' && <AttendanceView rows={pageData.attendance || []} students={pageData.students || []} classes={pageData.classes || []} loading={loading} onRecord={() => openDialog('attendance')} onEdit={(record) => openDialog('attendance', record)} />}
-                        {activePage === 'payments' && <PaymentsView rows={pageData.payments || []} classes={pageData.classes || []} loading={loading} onAdd={() => openDialog('payment')} onEdit={(record) => openDialog('payment', record)} />}
+                        {activePage === 'payments' && <PaymentsView rows={pageData.payments || []} classes={pageData.classes || []} loading={loading} onEdit={(record) => openDialog('payment', record)} />}
                         {activePage === 'events' && <ManagementWorkspace variant="academic" data={pageData} loading={loading} school={school} onAdd={openDialog} onEdit={(type, record) => openDialog(type, record)} onSaveSchool={saveSchoolSettings} />}
                         {activePage === 'admin' && <ManagementWorkspace variant="admin" data={pageData} loading={loading} school={school} onAdd={openDialog} onEdit={(type, record) => openDialog(type, record)} onSaveSchool={saveSchoolSettings} />}
-                        {activePage === 'reports' && <ReportsView members={pageData.reportMembers || []} attendance={pageData.reportAttendance || []} payments={pageData.reportPayments || []} grades={pageData.reportGrades || []} events={pageData.reportEvents || []} assignments={pageData.reportAssignments || []} auditLogs={pageData.reportAuditLogs || []} summary={pageData.reportSummary} school={school} loading={loading} onBackup={downloadBackup} onRestore={restoreBackup} />}
-                        {activePage === 'settings' && <SettingsView user={user} themeMode={themeMode} onSetThemeMode={setThemeMode} connection={connection} onLogout={handleLogout} />}
+                        {activePage === 'reports' && <ReportsView members={pageData.reportMembers || []} attendance={pageData.reportAttendance || []} payments={pageData.reportPayments || []} grades={pageData.reportGrades || []} events={pageData.reportEvents || []} assignments={pageData.reportAssignments || []} auditLogs={pageData.reportAuditLogs || []} summary={pageData.reportSummary} loading={loading} onBackup={downloadBackup} onRestore={restoreBackup} />}
+                        {activePage === 'settings' && <SettingsView user={user} themeMode={themeMode} onSetThemeMode={setThemeMode} onLogout={handleLogout} />}
                     </div>
 
                     <footer className="page-footer"><span>© 2026 Classify</span><span className="footer-links"><button onClick={() => setNotice('Panduan admin sekolah sedang disiapkan.')}>Panduan</button><button onClick={() => setNotice('Hubungi administrator sekolah untuk mendapatkan bantuan.')}>Bantuan</button><span className="footer-version">Versi prototipe</span></span></footer>
@@ -576,10 +551,11 @@ function ClassifyMark() {
     return <img className="classify-mark" src="/classify-mark.svg" alt="" aria-hidden="true" />;
 }
 
-function DashboardView({ data, calendarEvents, loading, onNavigate, onAdd }) {
+function DashboardView({ data, calendarEvents, focusedEventId, loading, onNavigate, onAdd, onFocusEvent }) {
     const totals = data?.totals || {};
     const attendance = data?.attendance || {};
     const history = attendance.history || [];
+    const [attendanceRange, setAttendanceRange] = useState(7);
     const payments = data?.payments || [];
     const events = data?.upcomingEvents || [];
     const finance = data?.finance || {};
@@ -587,7 +563,11 @@ function DashboardView({ data, calendarEvents, loading, onNavigate, onAdd }) {
     const attendanceRate = studentCount ? Math.round((attendance.todayPresent / studentCount) * 100) : 0;
     const paymentTotal = (finance.paidAmount || 0) + (finance.pendingAmount || 0);
     const paymentRate = paymentTotal ? Math.round((finance.paidAmount / paymentTotal) * 100) : 0;
-    const chartHistory = history.map((item) => ({ ...item, rate: studentCount ? Math.round((item.hadir / studentCount) * 1000) / 10 : 0 }));
+    const rangeStart = new Date();
+    rangeStart.setUTCDate(rangeStart.getUTCDate() - attendanceRange + 1);
+    const rangeStartKey = rangeStart.toISOString().slice(0, 10);
+    const chartHistory = history.filter((item) => item.date >= rangeStartKey).map((item) => ({ ...item, rate: studentCount ? Math.round((item.hadir / studentCount) * 1000) / 10 : 0 }));
+    const averageRangeRate = chartHistory.length ? Math.round(chartHistory.reduce((sum, item) => sum + item.rate, 0) / chartHistory.length) : 0;
     const financeChart = [
         { name: 'Lunas', value: finance.paidAmount || 0, color: 'var(--mint-strong)' },
         { name: 'Belum lunas', value: finance.pendingAmount || 0, color: 'var(--plum)' },
@@ -603,24 +583,24 @@ function DashboardView({ data, calendarEvents, loading, onNavigate, onAdd }) {
 
         <div className="dashboard-grid dashboard-middle">
             <section className="panel attendance-panel">
-                <div className="panel-heading"><div><h2>Catatan kehadiran</h2><p>Tren kehadiran siswa selama 7 hari terakhir.</p></div><button className="select-pill" onClick={() => onNavigate('attendance')}>7 hari <ChevronDown size={14} /></button></div>
-                <div className="chart-summary"><div><strong>{loading ? '—' : `${attendanceRate}%`}</strong><span>rata-rata hari ini</span></div><span className="trend-pill"><ArrowUpRightIcon />Hari ini</span></div>
+                <div className="panel-heading"><div><h2>Catatan kehadiran</h2><p>Tren kehadiran siswa selama {attendanceRange} hari terakhir.</p></div><label className="attendance-range"><span className="sr-only">Rentang catatan kehadiran</span><select className="select-pill" name="attendance-range" value={attendanceRange} onChange={(event) => setAttendanceRange(Number(event.target.value))}><option value="7">7 hari</option><option value="30">30 hari</option><option value="90">90 hari</option></select><ChevronDown size={14} aria-hidden="true" /></label></div>
+                <div className="chart-summary"><div><strong>{loading ? '—' : `${averageRangeRate}%`}</strong><span>rata-rata hari tercatat</span></div><span className="trend-pill"><ArrowUpRightIcon />Hari ini</span></div>
                 {chartHistory.length ? <div className="attendance-chart"><Suspense fallback={<div className="chart-empty"><LoadingStatus>Menyiapkan grafik…</LoadingStatus></div>}><AttendanceChart history={chartHistory} /></Suspense></div> : <div className="chart-empty">{loading ? <LoadingStatus>Memuat catatan kehadiran…</LoadingStatus> : 'Belum ada data kehadiran.'}</div>}
             </section>
 
             <section className="panel agenda-panel">
                 <div className="panel-heading"><div><h2>Agenda terdekat</h2><p>Hal yang perlu disiapkan.</p></div><button className="panel-more" aria-label="Tambah agenda" onClick={() => onAdd('event')}><Plus size={18} /></button></div>
-                {events.length ? <div className="agenda-list">{events.slice(0, 4).map((event, index) => <article className="agenda-item" key={event.id}>
+                {events.length ? <div className="agenda-list">{events.slice(0, 4).map((event, index) => <button type="button" className="agenda-item" key={event.id} onClick={() => onFocusEvent(event)} aria-label={`Buka agenda ${event.title}`}>
                     <div className={`agenda-date date-tone-${index % 4}`}><strong>{getEventDate(event.startsAt).getDate()}</strong><span>{new Intl.DateTimeFormat('id-ID', { month: 'short' }).format(getEventDate(event.startsAt))}</span></div>
                     <div className="agenda-detail"><strong>{event.title}</strong><span><Clock3 size={13} />{getEventDate(event.startsAt).toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' })} · {event.location || 'Sekolah'}</span></div>
-                    <button aria-label={`Lihat agenda ${event.title}`} onClick={() => onNavigate('events')}><ArrowRight size={15} /></button>
-                </article>)}</div> : loading ? <div className="empty-state is-loading"><LoadingStatus>Memuat agenda…</LoadingStatus></div> : <EmptyState message="Belum ada agenda terdekat." />}
+                    <span className="agenda-open-indicator" aria-hidden="true"><ArrowRight size={15} /></span>
+                </button>)}</div> : loading ? <div className="empty-state is-loading"><LoadingStatus>Memuat agenda…</LoadingStatus></div> : <EmptyState message="Belum ada agenda terdekat." />}
                 <button className="view-all-link" onClick={() => onNavigate('events')}>Lihat semua agenda <ArrowRight size={15} /></button>
             </section>
 
         </div>
 
-        <DashboardCalendar events={calendarEvents} onAddEvent={(date) => onAdd('event', null, { startsAt: datetimeLocalAt(date, 9) })} />
+        <DashboardCalendar events={calendarEvents} focusEventId={focusedEventId} onAddEvent={(date) => onAdd('event', null, { startsAt: datetimeLocalAt(date, 9) })} />
 
         <div className="dashboard-bottom">
             <section className="panel finance-panel">
@@ -679,18 +659,18 @@ function AttendanceView({ rows, students, classes, loading, onRecord, onEdit }) 
     </div>;
 }
 
-function PaymentsView({ rows, classes, loading, onAdd, onEdit }) {
+function PaymentsView({ rows, classes, loading, onEdit }) {
     const [filter, setFilter] = useState('semua');
     const filteredRows = rows.filter((item) => filter === 'semua' || item.status === filter);
     const paidTotal = rows.filter((item) => item.status === 'lunas').reduce((sum, item) => sum + (item.amount || 0), 0);
     const pendingCount = rows.filter((item) => item.status !== 'lunas').length;
     return <div className="content-stack">
-        <div className="finance-summary"><div className="finance-summary-copy"><span>PEMBAYARAN TERCATAT</span><strong>{formatCurrency(paidTotal)}</strong><small>Dari {rows.length} transaksi terbaru</small></div><div className="finance-separator" /><div className="finance-pending"><span className="pending-icon"><Clock3 size={18} /></span><span><strong>{pendingCount}</strong><small>Transaksi menunggu</small></span><button className="button button-on-dark" onClick={onAdd}><Plus size={16} />Catat pembayaran</button></div><div className="finance-deco" aria-hidden="true"><span /><span /><span /></div></div>
+        <div className="finance-summary"><div className="finance-summary-copy"><span>PEMBAYARAN TERCATAT</span><strong>{formatCurrency(paidTotal)}</strong><small>Dari {rows.length} transaksi terbaru</small></div><div className="finance-separator" /><div className="finance-pending"><span className="pending-icon"><Clock3 size={18} /></span><span><strong>{pendingCount}</strong><small>Transaksi menunggu</small></span></div><div className="finance-deco" aria-hidden="true"><span /><span /><span /></div></div>
         <DataPanel><div className="section-toolbar"><div><h2>Riwayat transaksi</h2><p>Pembayaran iuran dan kegiatan sekolah.</p></div><label className="sr-only" htmlFor="payment-filter">Filter transaksi</label><select id="payment-filter" className="filter-button" value={filter} onChange={(event) => setFilter(event.target.value)}><option value="semua">Semua transaksi</option><option value="lunas">Lunas</option><option value="menunggu">Menunggu</option></select></div><p className="table-scroll-cue"><ArrowRight size={13} aria-hidden="true" />Geser tabel untuk melihat kolom lainnya</p><div className="table-wrap"><table aria-busy={loading}><thead><tr><th>Siswa</th><th>Kelas</th><th>Catatan</th><th>Tanggal</th><th>Jumlah</th><th>Status</th><th><span className="sr-only">Aksi</span></th></tr></thead><tbody>{filteredRows.map((item, index) => <tr key={item.id}><td><span className="person-cell"><span className={`avatar person-tone-${index % 5}`}>{initials(item.studentName)}</span><strong>{item.studentName}</strong></span></td><td>{classLabel(item.classId, classes)}</td><td>{item.note || 'Pembayaran sekolah'}</td><td>{item.createdAt?.seconds ? formatDate(new Date(item.createdAt.seconds * 1000), { day: 'numeric', month: 'short', year: 'numeric' }) : item.createdAt?._seconds ? formatDate(new Date(item.createdAt._seconds * 1000), { day: 'numeric', month: 'short', year: 'numeric' }) : '—'}</td><td><strong>{formatCurrency(item.amount)}</strong></td><td><span className={`payment-status ${item.status === 'lunas' ? 'paid' : 'pending'}`}><span />{item.status === 'lunas' ? 'Lunas' : 'Menunggu'}</span></td><td><button className="row-more" aria-label={`Ubah pembayaran ${item.studentName}`} onClick={() => onEdit(item)}><Settings2 size={16} /></button></td></tr>)}{!filteredRows.length && (loading ? <TableSkeleton columns={7} label="Memuat transaksi…" /> : <tr><td colSpan="7"><EmptyState message="Belum ada transaksi pada filter ini." /></td></tr>)}</tbody></table></div></DataPanel>
     </div>;
 }
 
-function ReportsView({ members, attendance, payments, grades, events, assignments, auditLogs, summary, school, loading, onBackup, onRestore }) {
+function ReportsView({ members, attendance, payments, grades, events, assignments, auditLogs, summary, loading, onBackup, onRestore }) {
     const students = members.filter((member) => member.role === 'student' && member.status !== 'inactive').length;
     const activeStudentIds = new Set(members.filter((member) => member.role === 'student' && member.status !== 'inactive').map((member) => member.id));
     const today = new Date().toISOString().slice(0, 10);
@@ -701,7 +681,6 @@ function ReportsView({ members, attendance, payments, grades, events, assignment
     const averageGrade = gradePercentages.length ? Math.round(gradePercentages.reduce((sum, item) => sum + item, 0) / gradePercentages.length) : null;
     const activityRows = [...events, ...assignments.map((item) => ({ ...item, startsAt: item.dueAt, type: item.type === 'ujian' ? 'Ujian' : 'Tugas' }))];
     return <div className="reports-layout">
-        <section className="reports-intro"><span className="reports-intro-icon"><Download size={19} /></span><div><h2>Angka yang membantu melihat lebih jelas.</h2><p>Ringkasan ini dibuat dari data sekolah yang tercatat hari ini.</p></div><span className="reports-period">Semester {school?.semester || 'Ganjil'} · {school?.academicYear || schoolYear()}</span></section>
         <div className="report-cards">
             <DataPanel className="report-card"><div className="report-card-top"><span className="report-icon report-icon-mint"><Check size={17} /></span><span className="report-category">KEHADIRAN</span></div><strong>{loading ? '—' : `${students ? Math.round((present / students) * 100) : 0}%`}</strong><h2>Kehadiran hari ini</h2><p>{present} dari {students} siswa tercatat hadir.</p><button className="report-download" onClick={() => downloadCsv(attendance, 'laporan-kehadiran.csv', ['date', 'studentName', 'classId', 'status'])}><Download size={14} />Unduh CSV<ArrowRight size={14} /></button></DataPanel>
             <DataPanel className="report-card"><div className="report-card-top"><span className="report-icon report-icon-lilac"><Wallet size={17} /></span><span className="report-category">UANG KAS</span></div><strong>{loading ? '—' : formatCurrency(paid)}</strong><h2>Pembayaran lunas</h2><p>{payments.filter((item) => item.status === 'lunas').length} transaksi lunas dari {payments.length} transaksi tercatat.</p><button className="report-download" onClick={() => downloadCsv(payments, 'laporan-pembayaran.csv', ['studentName', 'classId', 'note', 'amount', 'status'])}><Download size={14} />Unduh CSV<ArrowRight size={14} /></button></DataPanel>
@@ -711,17 +690,16 @@ function ReportsView({ members, attendance, payments, grades, events, assignment
         </div>
         <AuditLogPanel rows={auditLogs} loading={loading} />
         <BackupPanel onBackup={onBackup} onRestore={onRestore} />
-        <DataPanel className="report-footnote"><ShieldCheck size={17} /><span>Laporan ini berisi data sintetis untuk demonstrasi, bukan data sekolah nyata.</span></DataPanel>
     </div>;
 }
 
-function SettingsView({ user, themeMode, onSetThemeMode, connection, onLogout }) {
+function SettingsView({ user, themeMode, onSetThemeMode, onLogout }) {
     const themeOptions = [
         { id: 'light', label: 'Terang', icon: Sun },
         { id: 'dark', label: 'Gelap', icon: Moon },
         { id: 'system', label: 'Ikuti HP', icon: Monitor },
     ];
-    return <div className="settings-layout"><DataPanel className="settings-panel"><div className="section-toolbar"><div><h2>Preferensi tampilan</h2><p>Sesuaikan ruang kerja agar nyaman digunakan.</p></div></div><div className="setting-row appearance-setting"><span className="setting-icon"><Sun size={18} /></span><span className="setting-copy"><strong>Tema tampilan</strong><small>Pilih tampilan terang, gelap, atau ikuti pengaturan perangkat.</small></span><div className="theme-segment" role="group" aria-label="Tema tampilan">{themeOptions.map(({ id, label, icon: Icon }) => <button key={id} type="button" className={`theme-option ${themeMode === id ? 'selected' : ''}`} aria-pressed={themeMode === id} onClick={() => onSetThemeMode(id)}><Icon size={15} /><span>{label}</span></button>)}</div></div><div className="setting-row"><span className="setting-icon connection-setting"><ShieldCheck size={18} /></span><span className="setting-copy"><strong>Koneksi data</strong><small>{connection === 'emulator' ? 'Firebase Emulator lokal — data hanya di perangkat ini.' : connection === 'connected' ? 'Firebase terhubung.' : 'Belum tersambung ke server lokal.'}</small></span><span className={`connection-pill ${connection}`}><span className="status-light" />{connection === 'emulator' ? 'Lokal' : connection === 'connected' ? 'Terhubung' : 'Offline'}</span></div><div className="setting-row"><span className="setting-icon"><ShieldCheck size={18} /></span><span className="setting-copy"><strong>Perlindungan data</strong><small>Akses API admin diverifikasi dengan Firebase Authentication.</small></span><span className="setting-verified"><Check size={14} />Aktif</span></div><div className="settings-footnote">Akun demo dan semua data yang tampil merupakan data sintetis untuk keperluan prototipe.</div></DataPanel><DataPanel className="account-settings"><span className="avatar avatar-large avatar-user">{initials(user?.displayName || user?.email || 'Admin Demo')}</span><h2>{user?.displayName || 'Admin Demo'}</h2><p>{user?.email || ''}</p><span className="role-pill admin">Administrator sekolah</span><button className="button button-soft logout-button" onClick={onLogout}><LogOut size={16} />Keluar dari akun demo</button></DataPanel></div>;
+    return <div className="settings-layout"><DataPanel className="settings-panel"><div className="section-toolbar"><div><h2>Preferensi tampilan</h2><p>Sesuaikan ruang kerja agar nyaman digunakan.</p></div></div><div className="setting-row appearance-setting"><span className="setting-icon"><Sun size={18} /></span><span className="setting-copy"><strong>Tema tampilan</strong><small>Pilih tampilan terang, gelap, atau ikuti pengaturan perangkat.</small></span><div className="theme-segment" role="group" aria-label="Tema tampilan">{themeOptions.map(({ id, label, icon: Icon }) => <button key={id} type="button" className={`theme-option ${themeMode === id ? 'selected' : ''}`} aria-pressed={themeMode === id} onClick={() => onSetThemeMode(id)}><Icon size={15} /><span>{label}</span></button>)}</div></div><div className="settings-footnote">Pengguna dan data mengikuti pengaturan sekolah.</div></DataPanel><DataPanel className="account-settings"><span className="avatar avatar-large avatar-user">{initials(user?.displayName || user?.email || 'Admin Demo')}</span><h2>{user?.displayName || 'Admin Demo'}</h2><p>{user?.email || ''}</p><span className="role-pill admin">Administrator sekolah</span><button className="button button-soft logout-button" onClick={onLogout}><LogOut size={16} />Keluar dari akun sekolah</button></DataPanel></div>;
 }
 
 function AccountSetupDialog({ link, onClose }) {
