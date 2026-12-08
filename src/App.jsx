@@ -2,7 +2,7 @@ import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react'
 import { flushSync } from 'react-dom';
 import {
     ArrowDownLeft, ArrowDownRight, ArrowRight, Bell, BookOpen, CalendarDays, Check,
-    ChevronDown, ChevronRight, CircleHelp, Clock3, ClipboardList, Download,
+    ChevronDown, ChevronRight, Clock3, ClipboardList, Download,
     LayoutDashboard, LogOut, Menu, Monitor, Moon,
     PanelLeftClose, PanelLeftOpen, Plus, Search, Settings2, ShieldCheck, Sun, Users, Wallet, X,
 } from 'lucide-react';
@@ -457,10 +457,6 @@ function App() {
                 </div>
 
                 <div className="sidebar-bottom">
-                    <button type="button" className="help-card" aria-label={!sidebarExpanded ? 'Butuh bantuan?' : undefined} title={!sidebarExpanded ? 'Butuh bantuan?' : undefined} onClick={() => setNotice('Hubungi administrator sekolah untuk mendapatkan bantuan.')}>
-                        <span className="help-icon"><CircleHelp size={17} aria-hidden="true" /></span>
-                        <span className="help-copy"><strong>Butuh bantuan?</strong><span>Tim kami siap membantu.</span><span className="help-cta">Hubungi kami <ArrowRight size={14} aria-hidden="true" /></span></span>
-                    </button>
                     {showSettingsLink && <button type="button" className={`nav-link settings-nav-link ${activePage === 'settings' ? 'active' : ''}`} onClick={() => navigateTo('settings')} aria-label={!sidebarExpanded ? 'Pengaturan' : undefined} title={!sidebarExpanded ? 'Pengaturan' : undefined} aria-current={activePage === 'settings' ? 'page' : undefined}>
                         <Settings2 size={18} strokeWidth={1.9} aria-hidden="true" /><span>Pengaturan</span>
                     </button>}
