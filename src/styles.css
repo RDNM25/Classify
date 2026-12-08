@@ -1419,10 +1419,20 @@ select:not([multiple]):not([size]).member-class-select {
     select:not([multiple]):not([size]),
     :root[data-theme='dark'] select:not([multiple]):not([size]) { background-image: none; }
 
+    select:not([multiple]):not([size]) {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding-inline-end: 14px;
+    }
+
+    select:not([multiple]):not([size]).select-pill,
+    select:not([multiple]):not([size]).filter-button { padding-inline-end: 15px; }
+
     select:not([multiple]):not([size])::picker-icon {
       display: block;
       flex: 0 0 auto;
-      margin-inline-start: 12px;
+      margin-inline-start: auto;
       color: var(--plum-strong);
       transition: rotate 180ms cubic-bezier(.16, 1, .3, 1);
     }
