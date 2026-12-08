@@ -10,8 +10,7 @@ import {
     LayoutDashboard, LogOut, Menu, Monitor, Moon,
     PanelLeftClose, PanelLeftOpen, Plus, Search, Settings2, ShieldCheck, Sun, Users, Wallet, X,
 } from 'lucide-react';
-import { onAuthStateChanged, signInWithEmailAndPassword, signOut } from 'firebase/auth';
-import { auth } from './lib/firebaseClient';
+import { auth, onAuthStateChanged, requestPasswordReset, signInWithEmailAndPassword, signOut, updatePassword } from './lib/supabaseClient';
 import { apiRequest } from './services/api';
 import { BackupPanel, ClassManagementView, ManagementWorkspace } from './AdminFeatures.jsx';
 import DashboardCalendar from './components/DashboardCalendar.jsx';
@@ -52,6 +51,11 @@ const getEventDate = (value) => value?.seconds ? new Date(value.seconds * 1000) 
 
 function App() {
     const [user, setUser] = useState(undefined);
+    const [authScreen, setAuthScreen] = useState(() => {
+        const queryType = new URLSearchParams(window.location.search).get('type');
+        const fragmentType = new URLSearchParams(window.location.hash.slice(1)).get('type');
+        return queryType === 'recovery' || fragmentType === 'recovery' ? 'recovery' : 'login';
+    });
     const [activePage, setActivePage] = useState('dashboard');
     const [themeMode, setThemeMode] = useState(() => {
         const savedTheme = localStorage.getItem('classify-theme');
@@ -83,10 +87,10 @@ function App() {
     const [dialog, setDialog] = useState(null);
     const [accountSetupLink, setAccountSetupLink] = useState('');
     const [searchQuery, setSearchQuery] = useState('');
-    const useDemoCredentials = import.meta.env.DEV && import.meta.env.VITE_USE_FIREBASE_EMULATORS === 'true';
-    const [loginEmail, setLoginEmail] = useState(useDemoCredentials ? 'admin@tugasnih.local' : '');
-    const [loginPassword, setLoginPassword] = useState(useDemoCredentials ? 'TugasNih2026!' : '');
+    const [loginEmail, setLoginEmail] = useState('');
+    const [loginPassword, setLoginPassword] = useState('');
     const [loginError, setLoginError] = useState('');
+    const [loginNotice, setLoginNotice] = useState('');
     const [loginBusy, setLoginBusy] = useState(false);
 
     useEffect(() => {
@@ -165,7 +169,14 @@ function App() {
         localStorage.setItem('classify-sidebar-mode', sidebarExpanded ? 'expanded' : 'collapsed');
     }, [sidebarExpanded]);
 
-    useEffect(() => onAuthStateChanged(auth, setUser), []);
+    useEffect(() => onAuthStateChanged(auth, (nextUser, event) => {
+        setUser(nextUser);
+        if (event === 'PASSWORD_RECOVERY') {
+            setAuthScreen('recovery');
+            setLoginError('');
+            setLoginNotice('');
+        }
+    }), []);
 
     useEffect(() => {
         apiRequest('/health')
@@ -294,15 +305,57 @@ function App() {
         event.preventDefault();
         setLoginBusy(true);
         setLoginError('');
+        setLoginNotice('');
         try {
             await signInWithEmailAndPassword(auth, loginEmail, loginPassword);
         } catch (error) {
-            setLoginError(error.code === 'auth/network-request-failed'
-                ? 'Firebase Auth Emulator belum berjalan. Jalankan npm run dev:local.'
-                : 'Email atau kata sandi tidak cocok. Coba isi dengan akun demo.');
+            setLoginError(error.code === 'invalid_credentials'
+                ? 'Email atau kata sandi tidak cocok.'
+                : error.message || 'Koneksi ke Supabase belum tersedia.');
         } finally {
             setLoginBusy(false);
         }
+    };
+
+    const handleForgotPassword = async (event) => {
+        event.preventDefault();
+        setLoginBusy(true);
+        setLoginError('');
+        setLoginNotice('');
+        try {
+            await requestPasswordReset(loginEmail);
+            setAuthScreen('login');
+            setLoginNotice('Jika alamat email terdaftar, tautan pemulihan kata sandi akan dikirim.');
+        } catch (error) {
+            setLoginError(error.message || 'Tautan pemulihan belum dapat dikirim.');
+        } finally {
+            setLoginBusy(false);
+        }
+    };
+
+    const handlePasswordReset = async (event, newPassword) => {
+        event.preventDefault();
+        setLoginBusy(true);
+        setLoginError('');
+        setLoginNotice('');
+        try {
+            await updatePassword(newPassword);
+            await signOut();
+            setUser(null);
+            setLoginPassword('');
+            setAuthScreen('login');
+            setLoginNotice('Kata sandi berhasil diperbarui. Silakan masuk.');
+        } catch (error) {
+            setLoginError(error.message || 'Kata sandi belum berhasil diperbarui. Buka kembali tautan pemulihan terbaru.');
+        } finally {
+            setLoginBusy(false);
+        }
+    };
+
+    const changeAuthScreen = (screen) => {
+        setLoginError('');
+        setLoginNotice('');
+        setAuthScreen(screen);
     };
 
     const handleLogout = () => signOut(auth);
@@ -369,7 +422,7 @@ function App() {
             setAccountSetupLink(result.setupLink);
             setNotice('Tautan pengaturan kata sandi siap dibagikan.');
             await loadCurrentPage();
-        } catch (error) { setNotice(error.message || 'Akun Firebase belum berhasil dibuat.'); }
+        } catch (error) { setNotice(error.message || 'Akun belum berhasil dibuat.'); }
     };
 
     const saveSchoolSettings = async (payload) => {
@@ -399,7 +452,20 @@ function App() {
     };
 
     if (user === undefined) return <div className="boot-screen"><span className="brand-mark"><ClassifyMark /></span><span>Menyiapkan ruang kerja…</span></div>;
-    if (!user) return <LoginScreen email={loginEmail} setEmail={setLoginEmail} password={loginPassword} setPassword={setLoginPassword} onSubmit={handleLogin} error={loginError} busy={loginBusy} darkMode={darkMode} onToggleTheme={() => setThemeMode(darkMode ? 'light' : 'dark')} />;
+    if (!user || authScreen !== 'login') return <LoginScreen
+        screen={authScreen}
+        email={loginEmail}
+        setEmail={setLoginEmail}
+        password={loginPassword}
+        setPassword={setLoginPassword}
+        onSubmit={authScreen === 'forgot' ? handleForgotPassword : authScreen === 'recovery' ? handlePasswordReset : handleLogin}
+        onScreenChange={changeAuthScreen}
+        error={loginError}
+        notice={loginNotice}
+        busy={loginBusy}
+        darkMode={darkMode}
+        onToggleTheme={() => setThemeMode(darkMode ? 'light' : 'dark')}
+    />;
 
     const titleForHeader = school?.name || 'SMA Cendekia Nusantara';
     const normalizedSidebarQuery = sidebarMenuQuery.trim().toLocaleLowerCase('id-ID');
@@ -506,7 +572,7 @@ function App() {
                         <motion.div key={activePage} className="breadcrumbs" initial={reduceMotion ? false : { opacity: 0.55, y: 4 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: reduceMotion ? 0 : 0.25, ease: 'easeOut' }}><span>Portal sekolah</span><ChevronRight size={14} /><strong>{currentTitle}</strong></motion.div>
                     </div>
                     <div className="topbar-actions">
-                        <span className={`connection-pill ${connection}`}><span className="status-light" />{connection === 'emulator' ? 'Firebase lokal' : connection === 'connected' ? 'Terhubung' : connection === 'offline' ? 'Tidak terhubung' : 'Menyambungkan'}</span>
+                        <span className={`connection-pill ${connection}`}><span className="status-light" />{connection === 'connected' ? 'Supabase terhubung' : connection === 'offline' ? 'Tidak terhubung' : 'Menyambungkan'}</span>
                         <button className="icon-button theme-button" aria-label={darkMode ? 'Aktifkan mode terang' : 'Aktifkan mode gelap'} title={darkMode ? 'Mode gelap aktif' : 'Mode terang aktif'} onClick={() => setThemeMode(darkMode ? 'light' : 'dark')}>{darkMode ? <Sun size={18} /> : <Moon size={18} />}</button>
                         <button className={`icon-button notification-button ${dashboard?.notificationCount ? 'has-notifications' : ''}`} aria-label={`Notifikasi${dashboard?.notificationCount ? `, ${dashboard.notificationCount} pengumuman` : ''}`} onClick={() => { navigateTo('events'); setNotice(dashboard?.notificationCount ? `${dashboard.notificationCount} pengumuman tersedia di kalender akademik.` : 'Belum ada pengumuman baru.'); }}><Bell size={18} />{dashboard?.notificationCount > 0 && <span className="notification-dot" />}</button>
                         <span className="avatar avatar-user topbar-avatar" aria-label={user?.displayName || 'Admin sekolah'}>{initials(user?.displayName || user?.email || 'Admin')}</span>
@@ -525,7 +591,6 @@ function App() {
                         </div>}
                     </div>
 
-                    {connection === 'emulator' && <div className="demo-banner"><span className="demo-spark"><ShieldCheck size={16} /></span><span><strong>Mode demo aktif</strong> — Data tersimpan di Firebase Emulator pada perangkat ini.</span><button aria-label="Tutup informasi mode demo" onClick={(event) => event.currentTarget.parentElement.remove()}><X size={15} /></button></div>}
                     {pageError && <div className="error-banner" role="alert"><span>{pageError}</span><button className="text-button" onClick={loadCurrentPage}>Coba lagi</button></div>}
 
                     <div className="workspace-view">
@@ -551,22 +616,66 @@ function App() {
     );
 }
 
-function LoginScreen({ email, setEmail, password, setPassword, onSubmit, error, busy, darkMode, onToggleTheme }) {
+function LoginScreen({ screen, email, setEmail, password, setPassword, onSubmit, onScreenChange, error, notice, busy, darkMode, onToggleTheme }) {
+    const [newPassword, setNewPassword] = useState('');
+    const [confirmPassword, setConfirmPassword] = useState('');
+    const [passwordError, setPasswordError] = useState('');
+    useEffect(() => {
+        setNewPassword('');
+        setConfirmPassword('');
+        setPasswordError('');
+    }, [screen]);
+
+    const submitAuthForm = (event) => {
+        if (screen !== 'recovery') return onSubmit(event);
+        event.preventDefault();
+        if (newPassword.length < 8) {
+            setPasswordError('Kata sandi baru harus berisi minimal 8 karakter.');
+            return;
+        }
+        if (newPassword !== confirmPassword) {
+            setPasswordError('Konfirmasi kata sandi belum cocok.');
+            return;
+        }
+        setPasswordError('');
+        onSubmit(event, newPassword);
+    };
+
+    const title = screen === 'recovery' ? 'Atur kata sandi baru' : screen === 'forgot' ? 'Pulihkan akses' : 'Ruang sekolahmu,';
+    const description = screen === 'recovery'
+        ? 'Buat kata sandi baru untuk melanjutkan menggunakan Classify.'
+        : screen === 'forgot'
+            ? 'Masukkan email akunmu. Kami akan mengirim tautan pemulihan jika alamat tersebut terdaftar.'
+            : 'Masuk untuk memantau aktivitas sekolah dan menjaga semuanya berjalan baik hari ini.';
+
     return <main className="login-page">
         <button className="login-theme icon-button" aria-label={darkMode ? 'Aktifkan mode terang' : 'Aktifkan mode gelap'} onClick={onToggleTheme}>{darkMode ? <Sun size={18} /> : <Moon size={18} />}</button>
         <section className="login-card">
             <div className="login-brand"><span className="brand-mark"><ClassifyMark /></span><span className="brand-name">Classify<small>PORTAL SEKOLAH</small></span></div>
             <div className="login-illustration" aria-hidden="true"><div className="orbit orbit-one" /><div className="orbit orbit-two" /><span className="login-book book-back" /><span className="login-book book-mid" /><span className="login-book book-front" /><span className="book-spark spark-a">✦</span><span className="book-spark spark-b">✦</span><span className="book-plant">⌁</span></div>
-            <div className="login-copy"><h1>Ruang sekolahmu,<br /><em>lebih tertata.</em></h1><p>Masuk untuk memantau aktivitas sekolah dan menjaga semuanya berjalan baik hari ini.</p></div>
-            <form className="login-form" onSubmit={onSubmit}>
-                <label htmlFor="login-email">Email admin</label>
-                <input id="login-email" autoComplete="email" autoCapitalize="none" spellCheck={false} type="email" value={email} onChange={(event) => setEmail(event.target.value)} placeholder="admin@sekolah.sch.id" required />
-                <label htmlFor="login-password">Kata sandi</label>
-                <input id="login-password" autoComplete="current-password" type="password" value={password} onChange={(event) => setPassword(event.target.value)} required />
-                {error && <p className="form-error" role="alert">{error}</p>}
-                <button className="button button-primary login-submit" type="submit" disabled={busy}>{busy ? 'Menghubungkan…' : 'Masuk ke portal'}<ArrowRight size={17} /></button>
+            <div className="login-copy"><h1>{screen === 'login' ? <>Ruang sekolahmu,<br /><em>lebih tertata.</em></> : title}</h1><p>{description}</p></div>
+            <form className="login-form" onSubmit={submitAuthForm}>
+                {screen !== 'recovery' && <>
+                    <label htmlFor="login-email">Email admin</label>
+                    <input id="login-email" autoComplete="email" autoCapitalize="none" spellCheck={false} type="email" value={email} onChange={(event) => setEmail(event.target.value)} placeholder="admin@sekolah.sch.id" required />
+                </>}
+                {screen === 'login' && <>
+                    <label htmlFor="login-password">Kata sandi</label>
+                    <input id="login-password" autoComplete="current-password" type="password" value={password} onChange={(event) => setPassword(event.target.value)} required />
+                    <button className="login-text-button" type="button" onClick={() => onScreenChange('forgot')}>Lupa kata sandi?</button>
+                </>}
+                {screen === 'recovery' && <>
+                    <label htmlFor="new-password">Kata sandi baru</label>
+                    <input id="new-password" autoComplete="new-password" type="password" value={newPassword} onChange={(event) => setNewPassword(event.target.value)} minLength={8} required />
+                    <label htmlFor="confirm-password">Ulangi kata sandi baru</label>
+                    <input id="confirm-password" autoComplete="new-password" type="password" value={confirmPassword} onChange={(event) => setConfirmPassword(event.target.value)} minLength={8} required />
+                </>}
+                {(error || passwordError) && <p className="form-error" role="alert">{passwordError || error}</p>}
+                {notice && <p className="form-success" role="status">{notice}</p>}
+                <button className="button button-primary login-submit" type="submit" disabled={busy}>{busy ? 'Menghubungkan…' : screen === 'recovery' ? 'Simpan kata sandi' : screen === 'forgot' ? 'Kirim tautan pemulihan' : 'Masuk ke portal'}<ArrowRight size={17} /></button>
             </form>
-            <div className="login-demo-note"><ShieldCheck size={16} /><span><strong>Akun demo tersedia</strong><small>Gunakan email demo yang dibagikan untuk mengakses data sintetis.</small></span></div>
+            {screen !== 'login' && <button className="login-text-button login-back-button" type="button" onClick={() => onScreenChange('login')}>Kembali ke masuk</button>}
+            {screen === 'login' && <div className="login-demo-note"><ShieldCheck size={16} /><span><strong>Akun demo tersedia</strong><small>Gunakan email demo yang dibagikan untuk mengakses data sekolah.</small></span></div>}
             <p className="login-legal">Dengan masuk, kamu menyetujui ketentuan penggunaan Classify.</p>
         </section>
     </main>;
@@ -721,7 +830,7 @@ function SettingsView({ user, themeMode, onSetThemeMode, connection, onLogout })
         { id: 'dark', label: 'Gelap', icon: Moon },
         { id: 'system', label: 'Ikuti HP', icon: Monitor },
     ];
-    return <div className="settings-layout"><DataPanel className="settings-panel"><div className="section-toolbar"><div><h2>Preferensi tampilan</h2><p>Sesuaikan ruang kerja agar nyaman digunakan.</p></div></div><div className="setting-row appearance-setting"><span className="setting-icon"><Sun size={18} /></span><span className="setting-copy"><strong>Tema tampilan</strong><small>Pilih tampilan terang, gelap, atau ikuti pengaturan perangkat.</small></span><div className="theme-segment" role="group" aria-label="Tema tampilan">{themeOptions.map(({ id, label, icon: Icon }) => <button key={id} type="button" className={`theme-option ${themeMode === id ? 'selected' : ''}`} aria-pressed={themeMode === id} onClick={() => onSetThemeMode(id)}><Icon size={15} /><span>{label}</span></button>)}</div></div><div className="setting-row"><span className="setting-icon connection-setting"><ShieldCheck size={18} /></span><span className="setting-copy"><strong>Koneksi data</strong><small>{connection === 'emulator' ? 'Firebase Emulator lokal — data hanya di perangkat ini.' : connection === 'connected' ? 'Firebase terhubung.' : 'Belum tersambung ke server lokal.'}</small></span><span className={`connection-pill ${connection}`}><span className="status-light" />{connection === 'emulator' ? 'Lokal' : connection === 'connected' ? 'Terhubung' : 'Offline'}</span></div><div className="setting-row"><span className="setting-icon"><ShieldCheck size={18} /></span><span className="setting-copy"><strong>Perlindungan data</strong><small>Akses API admin diverifikasi dengan Firebase Authentication.</small></span><span className="setting-verified"><Check size={14} />Aktif</span></div><div className="settings-footnote">Akun demo dan semua data yang tampil merupakan data sintetis untuk keperluan prototipe.</div></DataPanel><DataPanel className="account-settings"><span className="avatar avatar-large avatar-user">{initials(user?.displayName || user?.email || 'Admin Demo')}</span><h2>{user?.displayName || 'Admin Demo'}</h2><p>{user?.email || ''}</p><span className="role-pill admin">Administrator sekolah</span><button className="button button-soft logout-button" onClick={onLogout}><LogOut size={16} />Keluar dari akun demo</button></DataPanel></div>;
+    return <div className="settings-layout"><DataPanel className="settings-panel"><div className="section-toolbar"><div><h2>Preferensi tampilan</h2><p>Sesuaikan ruang kerja agar nyaman digunakan.</p></div></div><div className="setting-row appearance-setting"><span className="setting-icon"><Sun size={18} /></span><span className="setting-copy"><strong>Tema tampilan</strong><small>Pilih tampilan terang, gelap, atau ikuti pengaturan perangkat.</small></span><div className="theme-segment" role="group" aria-label="Tema tampilan">{themeOptions.map(({ id, label, icon: Icon }) => <button key={id} type="button" className={`theme-option ${themeMode === id ? 'selected' : ''}`} aria-pressed={themeMode === id} onClick={() => onSetThemeMode(id)}><Icon size={15} /><span>{label}</span></button>)}</div></div><div className="setting-row"><span className="setting-icon connection-setting"><ShieldCheck size={18} /></span><span className="setting-copy"><strong>Koneksi data</strong><small>{connection === 'emulator' ? 'Supabase menyimpan data sekolah secara aman.' : connection === 'connected' ? 'Supabase terhubung.' : 'Belum tersambung ke server lokal.'}</small></span><span className={`connection-pill ${connection}`}><span className="status-light" />{connection === 'emulator' ? 'Lokal' : connection === 'connected' ? 'Terhubung' : 'Offline'}</span></div><div className="setting-row"><span className="setting-icon"><ShieldCheck size={18} /></span><span className="setting-copy"><strong>Perlindungan data</strong><small>Akses admin diverifikasi melalui Supabase Auth.</small></span><span className="setting-verified"><Check size={14} />Aktif</span></div><div className="settings-footnote">Pengguna dan data mengikuti pengaturan sekolah.</div></DataPanel><DataPanel className="account-settings"><span className="avatar avatar-large avatar-user">{initials(user?.displayName || user?.email || 'Admin Demo')}</span><h2>{user?.displayName || 'Admin Demo'}</h2><p>{user?.email || ''}</p><span className="role-pill admin">Administrator sekolah</span><button className="button button-soft logout-button" onClick={onLogout}><LogOut size={16} />Keluar dari akun sekolah</button></DataPanel></div>;
 }
 
 function AccountSetupDialog({ link, onClose }) {

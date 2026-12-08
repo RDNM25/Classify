@@ -1,8 +1,7 @@
-import { auth } from '../lib/firebaseClient';
+import { getAccessToken } from '../lib/supabaseClient';
 
 export async function apiRequest(path, options = {}) {
-  const user = auth.currentUser;
-  const token = user ? await user.getIdToken() : null;
+  const token = await getAccessToken();
   const headers = new Headers(options.headers || {});
 
   if (token) headers.set('Authorization', `Bearer ${token}`);

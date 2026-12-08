@@ -4,61 +4,22 @@ if (!process.env.VERCEL) {
   dotenv.config();
 }
 import express from 'express';
-import { FieldValue } from 'firebase-admin/firestore';
-import { adminAuth, db } from './firebaseAdmin.js';
-import { buildDemoData } from '../scripts/demo-data.js';
+import { checkDatabaseConnection, FieldValue, db } from './supabaseDb.js';
+import { supabaseAuth } from './supabaseAdmin.js';
 
 const app = express();
 const port = Number(process.env.API_PORT || 8787);
 app.use(express.json({ limit: '5mb' }));
 
-// The production demo user is pinned to one Firebase UID and one synthetic school.
-const productionDemoUid = '3EO0zmZW5DZxYPuEZypSN25j2RC2';
-const productionDemoSchoolId = 'demo-school';
-let productionDemoSchoolReady;
 const holidayCache = new Map();
 
-async function seedProductionDemoSchool() {
-  const sample = buildDemoData({ actorUid: productionDemoUid });
-  const school = db.collection('schools').doc(productionDemoSchoolId);
-  const seedMarker = school.collection('_system').doc('sample-data-v1');
-  const entries = Object.entries(sample.collections).flatMap(([collection, records]) => records.map((record) => {
-    const { id, ...data } = record;
-    return { ref: school.collection(collection).doc(id), data };
-  }));
-
-  await db.runTransaction(async (transaction) => {
-    const marker = await transaction.get(seedMarker);
-    if (marker.exists) return;
-    const existingRecords = await transaction.getAll(...entries.map((entry) => entry.ref));
-    transaction.set(school, { ...sample.school, updatedAt: FieldValue.serverTimestamp() }, { merge: true });
-    entries.forEach((entry, index) => {
-      if (!existingRecords[index].exists) transaction.create(entry.ref, entry.data);
-    });
-    transaction.create(seedMarker, {
-      version: 1,
-      seededAt: FieldValue.serverTimestamp(),
-      recordCounts: Object.fromEntries(Object.entries(sample.collections).map(([name, records]) => [name, records.length])),
-    });
-  });
-}
-
-function ensureProductionDemoSchool() {
-  if (!productionDemoSchoolReady) {
-    productionDemoSchoolReady = seedProductionDemoSchool().catch((error) => {
-      productionDemoSchoolReady = undefined;
-      throw error;
-    });
-  }
-  return productionDemoSchoolReady;
-}
-
-app.get('/api/health', async (_req, res, next) => {
-  const productionDemo = process.env.VERCEL && process.env.FIREBASE_PROJECT_ID === 'classify-63510';
+app.get('/api/health', async (_req, res) => {
   try {
-    if (productionDemo) await ensureProductionDemoSchool();
-    res.json({ ok: true, mode: process.env.FIRESTORE_EMULATOR_HOST ? 'emulator' : 'firebase', demoDataReady: Boolean(productionDemo) });
-  } catch (error) { next(error); }
+    await checkDatabaseConnection();
+    res.json({ ok: true, mode: 'supabase' });
+  } catch {
+    res.status(503).json({ ok: false, mode: 'supabase' });
+  }
 });
 
 async function requireSchoolAdmin(req, res, next) {
@@ -66,14 +27,11 @@ async function requireSchoolAdmin(req, res, next) {
   if (!token) return res.status(401).json({ error: 'Silakan masuk untuk melanjutkan.' });
 
   try {
-    const claims = await adminAuth.verifyIdToken(token);
-    const isProductionDemo = claims.uid === productionDemoUid;
-    if (!isProductionDemo && (claims.role !== 'school-admin' || !claims.schoolId)) {
+    const claims = await supabaseAuth.getUser(token);
+    if (claims.role !== 'school-admin' || !claims.schoolId) {
       return res.status(403).json({ error: 'Akses khusus administrator sekolah.' });
     }
-    const schoolId = isProductionDemo ? productionDemoSchoolId : claims.schoolId;
-    if (isProductionDemo) await ensureProductionDemoSchool();
-    req.admin = { uid: claims.uid, email: claims.email, schoolId };
+    req.admin = { uid: claims.uid, email: claims.email, schoolId: claims.schoolId };
     next();
   } catch {
     res.status(401).json({ error: 'Sesi tidak valid. Silakan masuk kembali.' });
@@ -135,13 +93,11 @@ async function createMemberAuthAccount(req, email, fullName, role) {
   if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) throw badRequest('Email yang valid diperlukan untuk membuat akun masuk.');
   let account;
   try {
-    account = await adminAuth.createUser({ email, displayName: fullName, emailVerified: false, disabled: false });
-    await adminAuth.setCustomUserClaims(account.uid, { role, schoolId: req.admin.schoolId });
-    const setupLink = await adminAuth.generatePasswordResetLink(email);
-    return { authUid: account.uid, setupLink };
+    account = await supabaseAuth.createUser({ email, displayName: fullName, role, schoolId: req.admin.schoolId });
+    return { authUid: account.uid, setupLink: account.setupLink };
   } catch (error) {
-    if (account) await adminAuth.deleteUser(account.uid).catch(() => {});
-    if (error.code === 'auth/email-already-exists') throw badRequest('Email ini sudah memiliki akun Firebase.');
+    if (account) await supabaseAuth.deleteUser(account.uid).catch(() => {});
+    if (error.code === 'auth/email-already-exists') throw badRequest('Email ini sudah memiliki akun.');
     throw error;
   }
 }
@@ -387,7 +343,7 @@ app.post('/api/members', async (req, res, next) => {
       await writeAudit(req, 'create', 'member', ref.id, { fullName, role, authUid: account.authUid });
     } catch (error) {
       await ref.delete().catch(() => {});
-      await adminAuth.deleteUser(account.authUid).catch(() => {});
+      await supabaseAuth.deleteUser(account.authUid).catch(() => {});
       throw error;
     }
     res.status(201).json({ member: { id: ref.id, ...member }, setupLink: account.setupLink });
@@ -411,12 +367,12 @@ app.patch('/api/members/:id', async (req, res, next) => {
     if (role === 'student' && classId) await classReference(req, classId);
     if (existing.data().authUid) {
       try {
-        await adminAuth.updateUser(existing.data().authUid, { email, displayName: fullName, disabled: status === 'inactive' });
+        await supabaseAuth.updateUser(existing.data().authUid, { email, displayName: fullName, disabled: status === 'inactive' });
       } catch (error) {
         if (['auth/email-already-exists', 'auth/invalid-email'].includes(error.code)) throw badRequest('Email tidak valid atau sudah digunakan oleh pengguna lain.');
         throw error;
       }
-      await adminAuth.setCustomUserClaims(existing.data().authUid, { role, schoolId: req.admin.schoolId });
+      await supabaseAuth.setAppMetadata(existing.data().authUid, { role, schoolId: req.admin.schoolId });
     }
     const patch = {
       fullName, role, status, email, nis: cleanString(req.body.nis, 40),
@@ -435,14 +391,14 @@ app.post('/api/members/:id/account', async (req, res, next) => {
     const existing = await ref.get();
     if (!existing.exists) return res.status(404).json({ error: 'Profil warga sekolah tidak ditemukan.' });
     const member = existing.data();
-    if (member.authUid) return res.status(409).json({ error: 'Akun masuk Firebase sudah terhubung.' });
+    if (member.authUid) return res.status(409).json({ error: 'Akun masuk sudah terhubung.' });
     if (member.status === 'inactive') return res.status(400).json({ error: 'Aktifkan profil sebelum membuat akses masuk.' });
     const account = await createMemberAuthAccount(req, cleanString(member.email, 140), member.fullName, member.role);
     try {
       await ref.set({ authUid: account.authUid, updatedAt: FieldValue.serverTimestamp() }, { merge: true });
       await writeAudit(req, 'create-access', 'member', ref.id, { authUid: account.authUid });
     } catch (error) {
-      await adminAuth.deleteUser(account.authUid).catch(() => {});
+      await supabaseAuth.deleteUser(account.authUid).catch(() => {});
       throw error;
     }
     res.status(201).json({ authUid: account.authUid, setupLink: account.setupLink });

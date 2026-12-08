@@ -8,15 +8,17 @@
   },
   "scripts": {
     "dev": "vite --host 127.0.0.1",
-    "dev:local": "concurrently -n firebase,seed,api,vite -c cyan,green,magenta,blue \"npm:emulators\" \"wait-on tcp:127.0.0.1:9099 tcp:127.0.0.1:8080 && npm run seed:emulator\" \"wait-on tcp:127.0.0.1:9099 tcp:127.0.0.1:8080 && node --watch server/index.js\" \"vite --host 127.0.0.1\"",
+    "dev:local": "concurrently -n api,vite -c magenta,blue \"node --watch server/index.js\" \"vite --host 127.0.0.1\"",
     "emulators": "firebase emulators:start --only auth,firestore --project demo-tugasnih-admin",
     "seed:emulator": "node scripts/seed-emulator.js",
     "api": "node server/index.js",
+    "migrate:firebase": "node scripts/migrate-firebase-to-supabase.js",
     "provision:admin": "node scripts/provision-admin.js",
     "build": "vite build"
   },
   "dependencies": {
     "@fontsource-variable/manrope": "^5.3.2",
+    "@supabase/supabase-js": "^2.120.0",
     "dotenv": "^18.0.10",
     "express": "^5.3.0",
     "firebase": "^13.4.0",

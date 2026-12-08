@@ -10,6 +10,7 @@ service-account*.json
 .impeccable/review/
 .impeccable/build/
 .firebase/
+.migration-output/
 firebase-debug.log
 firestore-debug.log
 ui-debug.log

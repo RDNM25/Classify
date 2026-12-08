@@ -493,6 +493,10 @@ td > strong { color: var(--text-strong); font-weight: 720; }
 .login-submit { width: 100%; margin-top: 8px; }
 .login-submit > svg { margin-left: auto; }
 .form-error { margin: 0 0 2px; color: var(--red); font-size: 9px; line-height: 1.5; }
+.form-success { margin: 0 0 2px; color: var(--mint-ink); font-size: 9px; line-height: 1.5; }
+.login-text-button { justify-self: end; padding: 3px 0; border: 0; color: var(--plum-strong); background: transparent; font-size: 9px; font-weight: 740; }
+.login-text-button:hover { text-decoration: underline; }
+.login-back-button { display: block; margin: 10px auto 0; }
 .login-demo-note { display: flex; align-items: center; gap: 9px; padding: 10px; margin-top: 13px; border-radius: 9px; color: var(--mint-ink); background: var(--mint); }
 .login-demo-note > span { display: grid; gap: 3px; }
 .login-demo-note strong { font-size: 9px; font-weight: 760; }
