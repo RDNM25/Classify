@@ -106,14 +106,6 @@ button:disabled { cursor: not-allowed; }
 .brand-name > span { color: #8e7aa6; }
 .brand-name small { position: absolute; left: 1px; bottom: -12px; color: var(--text-muted); font-size: 8px; font-weight: 750; letter-spacing: .16em; white-space: nowrap; }
 .sidebar-close, .mobile-menu { display: none !important; }
-.school-switcher { display: flex; align-items: center; gap: 10px; width: 100%; padding: 10px; margin-bottom: 25px; border: 1px solid var(--line); border-radius: 12px; color: var(--text); background: var(--surface-raised); text-align: left; transition: border-color .2s ease, background .2s ease; }
-.school-switcher:hover { border-color: color-mix(in srgb, var(--plum) 40%, var(--line)); background: var(--surface-muted); }
-.school-avatar { display: grid; place-items: center; flex: 0 0 33px; width: 33px; height: 33px; border-radius: 10px; color: #625171; background: #ece4f3; font-size: 11px; font-weight: 800; }
-:root[data-theme='dark'] .school-avatar { color: #e1d1f0; background: #42384e; }
-.school-switcher-copy { display: grid; min-width: 0; flex: 1; gap: 2px; }
-.school-switcher-copy strong { overflow: hidden; color: var(--text-strong); font-size: 11px; font-weight: 760; text-overflow: ellipsis; white-space: nowrap; }
-.school-switcher-copy small { color: var(--text-muted); font-size: 10px; }
-.school-switcher > svg { color: var(--text-muted); }
 .nav-group { margin-bottom: 23px; }
 .nav-heading { padding: 0 12px; margin: 0 0 8px; color: var(--text-muted); font-size: 10px; font-weight: 760; letter-spacing: .1em; text-transform: uppercase; }
 .sidebar nav { display: grid; gap: 4px; }
@@ -931,15 +923,12 @@ h1, h2, h3, .brand-name, .class-card h2 { font-family: var(--font-display); }
 .classify-mark { display: block; width: 100%; height: 100%; border-radius: 34%; }
 .brand-name { font-weight: 700; letter-spacing: -.04em; }
 .brand-name > span { color: var(--plum); }
-.school-switcher { min-height: 54px; border-radius: 20px; }
-.school-avatar { border-radius: 50%; color: var(--plum-strong); background: var(--plum-soft); }
-:root[data-theme='dark'] .school-avatar { color: var(--plum-strong); background: var(--plum-soft); }
 .nav-link { min-height: 44px; border-radius: var(--radius-pill); font-size: 13px; }
 .nav-link.active { color: var(--plum-strong); background: color-mix(in srgb, var(--plum-soft) 72%, var(--surface)); }
 .nav-link.active::before { display: none; }
 .help-card { padding: 17px 15px; border-radius: 20px; }
-.account-row strong, .school-switcher-copy strong { font-size: 13px; }
-.account-row small, .school-switcher-copy small { font-size: 12px; }
+.account-row strong { font-size: 13px; }
+.account-row small { font-size: 12px; }
 .topbar { height: 72px; }
 .breadcrumbs { font-size: 13px; }
 .connection-pill { min-height: 32px; font-size: 12px; border-radius: var(--radius-pill); }
@@ -1215,7 +1204,6 @@ table td strong { color: var(--text-strong); }
 }
 .brand-lockup { flex: 0 0 auto; align-items: center; gap: 10px; padding: 0 4px 20px; }
 .sidebar-toggle { flex: 0 0 40px; width: 40px; height: 40px; margin-inline-start: auto; border-color: transparent; border-radius: 14px; background: color-mix(in srgb, var(--surface) 58%, transparent); }
-.school-switcher { flex: 0 0 auto; min-height: 52px; padding: 8px; margin-bottom: 14px; border-radius: 17px; background: color-mix(in srgb, var(--surface) 62%, transparent); }
 .sidebar-nav-content { display: flex; flex: 1 1 0; flex-direction: column; min-height: 0; }
 .sidebar-menu-scroll { flex: 1 1 0; min-height: 0; overflow-x: hidden; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; }
 .nav-group { margin-bottom: 5px; }
@@ -1250,13 +1238,11 @@ table td strong { color: var(--text-strong); }
   .sidebar.is-collapsed .brand-lockup { flex-direction: column; gap: 8px; padding: 0 0 15px; }
   .sidebar.is-collapsed .brand-mark { flex-basis: 36px; width: 36px; height: 36px; }
   .sidebar.is-collapsed .brand-name,
-  .sidebar.is-collapsed .school-switcher-copy,
-  .sidebar.is-collapsed .school-switcher > svg,
   .sidebar.is-collapsed .nav-heading > span:last-child,
   .sidebar.is-collapsed .help-copy,
-  .sidebar.is-collapsed .account-row > span:nth-child(2) { display: none; }
+  .sidebar.is-collapsed .account-row > span:nth-child(2),
+  .sidebar.is-collapsed .account-row > .avatar-user { display: none; }
   .sidebar.is-collapsed .sidebar-toggle { margin-inline-start: 0; }
-  .sidebar.is-collapsed .school-switcher { justify-content: center; width: 48px; min-height: 48px; padding: 0; margin-inline: auto; }
   .sidebar.is-collapsed .nav-group { margin: 0; }
   .sidebar.is-collapsed .nav-heading { justify-content: center; padding: 0; margin: 7px 0; }
   .sidebar.is-collapsed .nav-link { justify-content: center; width: 48px; min-width: 48px; min-height: 48px; padding: 0; margin-inline: auto; gap: 0; }
@@ -1295,7 +1281,7 @@ table td strong { color: var(--text-strong); }
 }
 
 @media (pointer: coarse) {
-  .sidebar-toggle, .sidebar .nav-link, .school-switcher, .help-card, .account-row { min-height: 48px; }
+  .sidebar-toggle, .sidebar .nav-link, .help-card, .account-row { min-height: 48px; }
   .sidebar-toggle { min-width: 48px; width: 48px; height: 48px; flex-basis: 48px; }
 }
 
@@ -1315,12 +1301,11 @@ table td strong { color: var(--text-strong); }
   .app-shell { transition: none; }
   .sidebar { transition: background-color 180ms ease, border-color 180ms ease; }
   .sidebar .brand-name,
-  .sidebar .school-switcher-copy,
   .sidebar .nav-heading > span:last-child,
   .sidebar .help-copy,
   .sidebar .account-row > span:nth-child(2),
   .sidebar .nav-link > span:not(.nav-dot) { transition: none; }
-  .nav-link, .school-switcher, .icon-button, .calendar-icon-button, .calendar-today-button, .module-tabs button, .theme-option {
+  .nav-link, .icon-button, .calendar-icon-button, .calendar-today-button, .module-tabs button, .theme-option {
     transition-property: color, background-color, border-color;
     transition-duration: 180ms;
     transition-timing-function: ease;

@@ -436,7 +436,6 @@ function App() {
     if (user === undefined) return <div className="boot-screen"><span className="brand-mark"><ClassifyMark /></span><span>Menyiapkan ruang kerja…</span></div>;
     if (!user) return <LoginScreen email={loginEmail} setEmail={setLoginEmail} password={loginPassword} setPassword={setLoginPassword} onSubmit={handleLogin} error={loginError} busy={loginBusy} darkMode={darkMode} onToggleTheme={() => setThemeMode(darkMode ? 'light' : 'dark')} />;
 
-    const titleForHeader = school?.name || 'SMA Cendekia Nusantara';
     const handleSidebarKeyDown = (event) => {
         if (!isMobileViewport || !mobileNavOpen) return;
         if (event.key === 'Escape') {
@@ -478,12 +477,6 @@ function App() {
                     </button>
                     <button ref={sidebarCloseRef} type="button" className="icon-button sidebar-close" aria-label="Tutup navigasi" onClick={() => setMobileNavOpen(false)}><X size={18} aria-hidden="true" /></button>
                 </div>
-
-                <button className="school-switcher" aria-label={`Sekolah aktif: ${titleForHeader}`}>
-                    <span className="school-avatar">CN</span>
-                    <span className="school-switcher-copy"><strong>{titleForHeader}</strong><small>Administrator</small></span>
-                    <ChevronDown size={15} />
-                </button>
 
                 <div className="sidebar-nav-content" id="classify-sidebar-navigation">
                     <div className="sidebar-menu-scroll">
