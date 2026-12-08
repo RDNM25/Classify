@@ -4,8 +4,21 @@
   "buildCommand": "npm run build",
   "outputDirectory": "dist",
   "regions": ["sin1"],
+  "rewrites": [
+    {
+      "source": "/api/resources/:resource/:id",
+      "destination": "/api/resources/[resource]/[id]"
+    },
+    {
+      "source": "/api/resources/:resource",
+      "destination": "/api/resources/[resource]"
+    }
+  ],
   "functions": {
     "api/*.js": {
+      "maxDuration": 30
+    },
+    "api/resources/**/*.js": {
       "maxDuration": 30
     }
   }
