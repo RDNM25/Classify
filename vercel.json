@@ -6,6 +6,14 @@
   "regions": ["sin1"],
   "rewrites": [
     {
+      "source": "/api/backup/restore",
+      "destination": "/api/resources/backup/restore"
+    },
+    {
+      "source": "/api/backup",
+      "destination": "/api/resources/backup"
+    },
+    {
       "source": "/api/resources/:resource/:id",
       "destination": "/api/resources/[resource]/[id]"
     },

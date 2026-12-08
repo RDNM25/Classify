@@ -82,6 +82,20 @@ async function requireSchoolAdmin(req, res, next) {
 
 app.use('/api', (req, res, next) => req.path === '/health' ? next() : requireSchoolAdmin(req, res, next));
 
+// Vercel routes the backup URLs through the existing resource functions to stay
+// within the Hobby plan's serverless-function limit. Restore the original API
+// paths when that rewrite target reaches this Express app.
+app.use((req, _res, next) => {
+  const aliases = {
+    '/api/resources/backup': '/api/backup',
+    '/api/resources/backup/restore': '/api/backup/restore',
+  };
+  const originalPath = req.path;
+  const aliasedPath = aliases[originalPath];
+  if (aliasedPath) req.url = `${aliasedPath}${req.url.slice(originalPath.length)}`;
+  next();
+});
+
 const schoolRef = (req, collection) => db.collection('schools').doc(req.admin.schoolId).collection(collection);
 const asRecord = (doc) => ({ id: doc.id, ...doc.data() });
 const writeAudit = (req, action, entity, entityId, detail = {}) => schoolRef(req, 'auditLogs').add({
