@@ -1,5 +1,7 @@
 import { useEffect, useState } from 'react';
 import { ArrowRight, BookOpen, CalendarDays, Check, Clock3, Download, FileUp, Plus, Users } from 'lucide-react';
+import TableSkeleton from './components/TableSkeleton.jsx';
+import LoadingStatus from './components/LoadingStatus.jsx';
 
 const weekdays = ['Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu', 'Minggu'];
 
@@ -64,7 +66,7 @@ export function ClassManagementView({ rows, students, loading, onEdit, onManageS
                 <ClassRoster roster={roster} />
                 <button className="class-assign-link" onClick={onManageStudents}>Kelola penempatan siswa <ArrowRight size={14} /></button>
             </article>;
-        })}</div> : <div className="empty-panel"><span>{loading ? 'Memuat kelas…' : 'Belum ada kelas yang ditambahkan.'}</span></div>}
+        })}</div> : <div className="empty-panel">{loading ? <LoadingStatus>Memuat kelas…</LoadingStatus> : <span>Belum ada kelas yang ditambahkan.</span>}</div>}
     </div>;
 }
 
@@ -109,9 +111,9 @@ function ResourceTable({ resource, category, rows, loading, onAdd, onEdit }) {
     return <section className="panel resource-panel">
         <div className="section-toolbar"><div><h2>{category || config.title}</h2><p>{config.description}</p></div><button className="button button-primary" onClick={onAdd}><Plus size={16} />Tambah data</button></div>
         <div className="table-wrap resource-table-wrap" role="region" aria-label={`${category || config.title}, geser tabel untuk melihat semua kolom`} tabIndex={0}>
-            <table className="resource-table"><caption className="sr-only">{category || config.title}</caption><thead><tr>{config.columns.map(([label]) => <th scope="col" key={label}>{label}</th>)}<th scope="col">Aksi</th></tr></thead><tbody>
+            <table className="resource-table" aria-busy={loading}><caption className="sr-only">{category || config.title}</caption><thead><tr>{config.columns.map(([label]) => <th scope="col" key={label}>{label}</th>)}<th scope="col">Aksi</th></tr></thead><tbody>
                 {visibleRows.map((row) => <tr key={row.id}>{config.columns.map(([label, value]) => <td key={label}>{value(row) || '—'}</td>)}<td><button className="button button-quiet row-edit-button" onClick={() => onEdit(resource === 'events' ? 'event' : resource, row)}>Ubah</button></td></tr>)}
-                {!visibleRows.length && <tr><td colSpan={config.columns.length + 1}><div className="resource-empty">{loading ? 'Memuat data…' : config.empty}</div></td></tr>}
+                {!visibleRows.length && (loading ? <TableSkeleton columns={config.columns.length + 1} label={`Memuat ${category?.toLowerCase() || config.title.toLowerCase()}…`} /> : <tr><td colSpan={config.columns.length + 1}><div className="resource-empty">{config.empty}</div></td></tr>)}
             </tbody></table>
         </div>
         <div className="resource-footer"><span>{visibleRows.length} catatan</span><span><Check size={14} />Tersimpan di data sekolah</span></div>

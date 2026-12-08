@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { CalendarDays, ChevronLeft, ChevronRight, Clock3, MapPin, Plus, Sun } from 'lucide-react';
+import LoadingStatus from './LoadingStatus.jsx';
 import { apiRequest } from '../services/api';
 
 const weekdays = ['Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab', 'Min'];
@@ -103,8 +104,7 @@ export default function DashboardCalendar({ events = [], onAddEvent }) {
         <section className="panel dashboard-calendar-panel" aria-labelledby="dashboard-calendar-title">
             <div className="calendar-widget-heading">
                 <div>
-                    <span className="calendar-eyebrow">KALENDER AKADEMIK</span>
-                    <h2 id="dashboard-calendar-title">Kalender Sekolah</h2>
+                    <h2 id="dashboard-calendar-title">Kalender akademik</h2>
                     <p>Agenda kelas dan hari libur Indonesia dalam satu tampilan.</p>
                 </div>
                 <button className="button button-primary calendar-add-button" type="button" onClick={() => onAddEvent(selectedDate)}>
@@ -185,7 +185,7 @@ export default function DashboardCalendar({ events = [], onAddEvent }) {
                         {!selectedHolidays.length && !selectedEvents.length && <p className="calendar-empty-day">Belum ada agenda pada tanggal ini.</p>}
                     </div>
                     <div className="calendar-source-row">
-                        {holidayState === 'loading' && <span role="status">Memuat hari libur…</span>}
+                        {holidayState === 'loading' && <LoadingStatus>Memuat hari libur…</LoadingStatus>}
                         {holidayState === 'error' && <span role="status">Data hari libur sedang tidak tersedia.</span>}
                         {holidayState === 'ready' && holidayYear === visibleYear && <span>Sumber libur: {holidaySource}</span>}
                     </div>
