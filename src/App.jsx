@@ -596,11 +596,20 @@ function DashboardView({ data, calendarEvents, focusedEventId, loading, onNaviga
     const attendanceRate = studentCount ? Math.round((attendance.todayPresent / studentCount) * 100) : 0;
     const paymentTotal = (finance.paidAmount || 0) + (finance.pendingAmount || 0);
     const paymentRate = paymentTotal ? Math.round((finance.paidAmount / paymentTotal) * 100) : 0;
-    const rangeStart = new Date();
-    rangeStart.setUTCDate(rangeStart.getUTCDate() - attendanceRange + 1);
-    const rangeStartKey = rangeStart.toISOString().slice(0, 10);
-    const chartHistory = history.filter((item) => item.date >= rangeStartKey).map((item) => ({ ...item, rate: studentCount ? Math.round((item.hadir / studentCount) * 1000) / 10 : 0 }));
-    const averageRangeRate = chartHistory.length ? Math.round(chartHistory.reduce((sum, item) => sum + item.rate, 0) / chartHistory.length) : 0;
+    const rangeEnd = new Date();
+    rangeEnd.setUTCHours(0, 0, 0, 0);
+    const historyByDate = new Map(history.map((item) => [item.date, item]));
+    const chartHistory = Array.from({ length: attendanceRange }, (_, index) => {
+        const date = new Date(rangeEnd);
+        date.setUTCDate(rangeEnd.getUTCDate() - attendanceRange + index + 1);
+        const dateKey = date.toISOString().slice(0, 10);
+        const item = historyByDate.get(dateKey);
+        return item
+            ? { ...item, recorded: true, rate: studentCount ? Math.round((item.hadir / studentCount) * 1000) / 10 : 0 }
+            : { date: dateKey, recorded: false, rate: null };
+    });
+    const recordedChartHistory = chartHistory.filter((item) => item.recorded);
+    const averageRangeRate = recordedChartHistory.length ? Math.round(recordedChartHistory.reduce((sum, item) => sum + item.rate, 0) / recordedChartHistory.length) : 0;
     const financeChart = [
         { name: 'Lunas', value: finance.paidAmount || 0, color: 'var(--mint-strong)' },
         { name: 'Belum lunas', value: finance.pendingAmount || 0, color: 'var(--plum)' },
@@ -618,7 +627,7 @@ function DashboardView({ data, calendarEvents, focusedEventId, loading, onNaviga
             <section className="panel attendance-panel">
                 <div className="panel-heading"><div><h2>Catatan kehadiran</h2><p>Tren kehadiran siswa selama {attendanceRange} hari terakhir.</p></div><label className="attendance-range"><span className="sr-only">Rentang catatan kehadiran</span><select className="select-pill" name="attendance-range" value={attendanceRange} onChange={(event) => setAttendanceRange(Number(event.target.value))}><option value="7">7 hari</option><option value="30">30 hari</option><option value="90">90 hari</option></select></label></div>
                 <div className="chart-summary"><div><strong>{loading ? '—' : `${averageRangeRate}%`}</strong><span>rata-rata hari tercatat</span></div><span className="trend-pill"><ArrowUpRightIcon />Hari ini</span></div>
-                {chartHistory.length ? <div className="attendance-chart"><Suspense fallback={<div className="chart-empty"><LoadingStatus>Menyiapkan grafik…</LoadingStatus></div>}><AttendanceChart history={chartHistory} /></Suspense></div> : <div className="chart-empty">{loading ? <LoadingStatus>Memuat catatan kehadiran…</LoadingStatus> : 'Belum ada data kehadiran.'}</div>}
+                {loading ? <div className="chart-empty"><LoadingStatus>Memuat catatan kehadiran…</LoadingStatus></div> : <div className={`attendance-chart${recordedChartHistory.length ? '' : ' is-empty'}`}><Suspense fallback={<div className="chart-empty"><LoadingStatus>Menyiapkan grafik…</LoadingStatus></div>}><AttendanceChart history={chartHistory} /></Suspense>{!recordedChartHistory.length && <span className="attendance-chart-empty">Belum ada data kehadiran pada rentang ini.</span>}</div>}
             </section>
 
             <section className="panel agenda-panel">
