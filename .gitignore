@@ -10,6 +10,7 @@ service-account*.json
 .impeccable/review/
 .impeccable/build/
 .firebase/
+supabase/.temp/
 firebase-debug.log
 firestore-debug.log
 ui-debug.log
