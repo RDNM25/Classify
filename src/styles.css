@@ -617,16 +617,6 @@ dialog::backdrop { overflow: hidden; overscroll-behavior: contain; }
 .class-card-top > .class-menu-trigger { display: grid; place-items: center; flex: 0 0 36px; width: 36px; height: 36px; padding: 0; border: 1px solid transparent; border-radius: 50%; color: var(--text-muted); background: transparent; }
 .class-card-top > .class-menu-trigger:hover, .class-card-top > .class-menu-trigger:focus-visible { border-color: var(--line); color: var(--text-strong); background: var(--surface-muted); }
 .class-card-top > .class-menu-trigger:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
-.class-card-action-popover[popover] { position: fixed; inset: auto; width: max-content; min-width: 150px; padding: 5px; margin: 0; overflow: hidden; border: 1px solid var(--line); border-radius: 12px; color: var(--text-strong); background: var(--surface); box-shadow: var(--shadow-soft); }
-.class-card-action-popover:popover-open { display: grid; gap: 3px; }
-.class-card-action-popover > button { min-height: 38px; padding: 0 11px; border: 0; border-radius: 8px; color: var(--text-strong); background: transparent; font: inherit; font-size: 12px; text-align: left; cursor: pointer; }
-.class-card-action-popover > button:hover, .class-card-action-popover > button:focus-visible { color: var(--plum-strong); background: var(--plum-soft); outline: none; }
-@supports (position-area: block-end) {
-  .class-card-action-popover[popover] { position-area: block-end span-inline-end; position-try-fallbacks: flip-block, flip-inline, flip-block flip-inline; margin-block-start: 5px; }
-}
-@supports not (position-area: block-end) {
-  .class-card-action-popover[popover] { inset-block-start: auto; inset-inline-start: 12px; inset-block-end: 12px; width: min(220px, calc(100vw - 24px)); }
-}
 .account-setup-body { display: grid; gap: 11px; padding: 18px 21px 20px; }
 .account-setup-body > label { color: var(--text-soft); font-size: 9px; font-weight: 730; }
 .account-setup-link-row { display: flex; align-items: center; gap: 7px; }

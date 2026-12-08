@@ -59,14 +59,8 @@ export function ClassManagementView({ rows, students, loading, onEdit, onManageS
         <div className="class-summary-row"><div><span className="class-summary-number">{rows.length}</span><span>kelas terdaftar</span></div><p>{assignedCount} siswa telah ditempatkan dalam kelas.</p><span className="summary-flower" aria-hidden="true">✳</span></div>
         {rows.length ? <div className="class-grid">{rows.map((item, index) => {
             const roster = students.filter((student) => student.status !== 'inactive' && student.classId === item.id);
-            const actionsId = `class-actions-${index}-${item.id.replace(/[^a-zA-Z0-9_-]/g, '-')}`;
             return <article className={`class-card class-card-${item.accent || ['lavender', 'mint', 'peach', 'blue'][index % 4]}`} key={item.id}>
-                <div className="class-card-top"><span className="class-card-icon"><BookOpen size={18} /></span><div className="class-card-menu-wrap">
-                    <button type="button" className="class-menu-trigger" popoverTarget={actionsId} aria-label={`Aksi kelas ${item.name}`}><MoreHorizontal size={20} /></button>
-                    <div id={actionsId} popover="auto" className="class-card-action-popover" aria-label={`Aksi ${item.name}`}>
-                        <button type="button" onClick={(event) => { event.currentTarget.closest('[popover]')?.hidePopover(); onEdit(item); }}>Edit kelas</button>
-                    </div>
-                </div></div>
+                <div className="class-card-top"><span className="class-card-icon"><BookOpen size={18} /></span><button type="button" className="class-menu-trigger" aria-label={`Edit kelas ${item.name}`} title="Edit kelas" onClick={() => onEdit(item)}><MoreHorizontal size={20} /></button></div>
                 <span className="class-grade">{item.grade || 'Tingkat belum ditentukan'} · {item.academicYear || '2026/2027'}</span><h2>{item.name}</h2><div className="class-card-divider" />
                 <div className="class-card-info"><span><Users size={15} />{roster.length} siswa aktif</span><span>{item.homeroomTeacher || 'Wali kelas belum ditentukan'}</span></div>
                 <ClassRoster roster={roster} />
