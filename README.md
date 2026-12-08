@@ -31,11 +31,11 @@ Isi data bersifat sintetis untuk prototipe, bukan data sekolah nyata.
 
 ## Arsitektur data dan akses
 
-Browser memakai Firebase Auth untuk login. API memverifikasi Firebase ID token dan custom claims `role=school-admin` serta `schoolId`, lalu membaca atau menulis tabel `public.schools` dan `public.school_records` di Supabase. Secret key Supabase tetap di server. API membatasi setiap operasi ke `schoolId` milik admin dan mencatat perubahan ke koleksi `auditLogs`.
+Browser memakai Firebase Auth untuk login. API memverifikasi Firebase ID token dan custom claims `role=school-admin` serta `schoolId`, lalu menyimpan data melalui tabel khusus di Supabase. `public.schools` menyimpan identitas dan pengaturan tenant. Data operasional berada di `pengguna`, `kelas`, `mata_pelajaran`, `pengguna_kelas`, `kelas_mata_pelajaran`, `jadwal`, `tugas`, `nilai`, `kehadiran`, `pembayaran`, `agenda`, `seragam`, `jadwal_piket`, `audit_logs`, dan `school_seed_state`. Tidak ada lagi tabel dokumen generik `school_records`. Secret key Supabase tetap di server; API membatasi operasi ke `schoolId` milik admin.
 
 Row Level Security aktif pada tabel Supabase. Akses aplikasi berjalan melalui API server, bukan dengan memberikan secret key kepada browser. Endpoint API berada di `/api`; `/api/health` memeriksa koneksi database tanpa login.
 
-Data demo tersedia di koleksi `members`, `classes`, `attendance`, `payments`, `events`, `subjects`, `schedules`, `assignments`, `grades`, `uniforms`, `duties`, dan `auditLogs` di bawah dokumen sekolah.
+Data demo disimpan di tabel relasional khusus pada tenant `demo-school`, termasuk pengguna, kelas, mata pelajaran, jadwal, tugas, nilai, kehadiran, pembayaran, agenda, seragam, dan piket.
 
 ## Vercel
 
