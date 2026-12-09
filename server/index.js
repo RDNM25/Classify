@@ -660,8 +660,15 @@ app.patch('/api/resources/:resource/:id', async (req, res, next) => {
 app.get('/api/attendance', async (req, res, next) => {
   try {
     const date = cleanString(req.query.date, 10);
-    const snap = await schoolRef(req, 'attendance').orderBy('date', 'desc').get();
-    res.json({ attendance: snap.docs.map(asRecord).filter((item) => !date || item.date === date) });
+    const [snap, membersSnap] = await Promise.all([
+      schoolRef(req, 'attendance').orderBy('date', 'desc').get(),
+      schoolRef(req, 'members').where('role', '==', 'student').get(),
+    ]);
+    const studentNames = new Map(membersSnap.docs.map((member) => [member.id, member.data().fullName]));
+    const attendance = snap.docs.map(asRecord)
+      .filter((item) => !date || item.date === date)
+      .map((item) => ({ ...item, studentName: item.studentName || studentNames.get(item.studentId) || '' }));
+    res.json({ attendance });
   } catch (error) { next(error); }
 });
 
