@@ -3,7 +3,7 @@ import { flushSync } from 'react-dom';
 import gsap from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import Lenis from 'lenis';
-import { motion, useReducedMotion } from 'motion/react';
+import { motion, useMotionValue, useReducedMotion, useSpring } from 'motion/react';
 import {
     ArrowDownLeft, ArrowDownRight, ArrowLeft, ArrowRight, Bell, BookOpen, CalendarDays, Check,
     ChevronDown, ChevronRight, Clock3, ClipboardList, Download,
@@ -502,6 +502,7 @@ function App() {
         notice={loginNotice}
         busy={loginBusy}
         darkMode={darkMode}
+        reduceMotion={reduceMotion}
         onToggleTheme={() => setThemeMode(darkMode ? 'light' : 'dark')}
     /></IntroGate>;
 
@@ -635,10 +636,29 @@ function App() {
     );
 }
 
-function LoginScreen({ screen, email, setEmail, password, setPassword, onSubmit, onScreenChange, onReplayIntro, error, notice, busy, darkMode, onToggleTheme }) {
+function LoginScreen({ screen, email, setEmail, password, setPassword, onSubmit, onScreenChange, onReplayIntro, error, notice, busy, darkMode, reduceMotion, onToggleTheme }) {
     const [newPassword, setNewPassword] = useState('');
     const [confirmPassword, setConfirmPassword] = useState('');
     const [passwordError, setPasswordError] = useState('');
+    const photoX = useMotionValue(0);
+    const photoY = useMotionValue(0);
+    const smoothPhotoX = useSpring(photoX, { stiffness: 90, damping: 24, mass: 0.55 });
+    const smoothPhotoY = useSpring(photoY, { stiffness: 90, damping: 24, mass: 0.55 });
+
+    const handleVisualPointerMove = (event) => {
+        if (reduceMotion || event.pointerType !== 'mouse') return;
+        const bounds = event.currentTarget.getBoundingClientRect();
+        const horizontalPosition = (event.clientX - bounds.left) / bounds.width - 0.5;
+        const verticalPosition = (event.clientY - bounds.top) / bounds.height - 0.5;
+        photoX.set(horizontalPosition * 14);
+        photoY.set(verticalPosition * 10);
+    };
+
+    const resetVisualPosition = () => {
+        photoX.set(0);
+        photoY.set(0);
+    };
+
     useEffect(() => {
         setNewPassword('');
         setConfirmPassword('');
@@ -669,8 +689,8 @@ function LoginScreen({ screen, email, setEmail, password, setPassword, onSubmit,
 
     return <main className="login-page">
         <div className="login-layout">
-            <aside className="login-visual">
-                <img className="login-photo" src="/classify-login-photo.png" alt="Tumpukan buku dan catatan dengan perlengkapan belajar berwarna pastel." width="736" height="920" fetchPriority="high" />
+            <aside className="login-visual" onPointerMove={handleVisualPointerMove} onPointerLeave={resetVisualPosition}>
+                <motion.img className="login-photo" src="/classify-login-photo.png" alt="Tumpukan buku dan catatan dengan perlengkapan belajar berwarna pastel." width="736" height="920" fetchPriority="high" style={{ x: smoothPhotoX, y: smoothPhotoY, scale: reduceMotion ? 1 : 1.04 }} />
                 <div className="login-visual-content">
                     <div className="login-brand"><span className="brand-mark"><ClassifyMark /></span><span className="brand-name">Classify<small>PORTAL SEKOLAH</small></span></div>
                     <div className="login-copy"><h1 id="login-heading">{screen === 'login' ? <>Ruang sekolahmu,<br /><em>lebih tertata.</em></> : title}</h1><p>{description}</p></div>
