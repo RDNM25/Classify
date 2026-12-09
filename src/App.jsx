@@ -960,7 +960,7 @@ function SettingsView({ user, themeMode, onSetThemeMode, onLogout }) {
     const themeOptions = [
         { value: 'light', label: 'Terang', leading: <Sun size={15} /> },
         { value: 'dark', label: 'Gelap', leading: <Moon size={15} /> },
-        { value: 'system', label: 'Ikuti HP', leading: <Monitor size={15} /> },
+        { value: 'system', label: 'Perangkat', leading: <Monitor size={15} /> },
     ];
     return <div className="settings-layout"><DataPanel className="settings-panel"><div className="section-toolbar"><div><h2>Preferensi tampilan</h2><p>Sesuaikan ruang kerja agar nyaman digunakan.</p></div></div><div className="setting-row appearance-setting"><span className="setting-icon"><Sun size={18} /></span><span className="setting-copy"><strong>Tema tampilan</strong><small>Pilih tampilan terang, gelap, atau ikuti pengaturan perangkat.</small></span><UiloraSegmented className="theme-segment" ariaLabel="Tema tampilan" value={themeMode} onChange={onSetThemeMode} options={themeOptions} /></div><div className="settings-footnote">Pengguna dan data mengikuti pengaturan sekolah.</div></DataPanel><DataPanel className="account-settings"><span className="avatar avatar-large avatar-user">{initials(user?.displayName || user?.email || 'Admin Demo')}</span><h2>{user?.displayName || 'Admin Demo'}</h2><p>{user?.email || ''}</p><span className="role-pill admin">Administrator sekolah</span><button className="button button-soft logout-button" onClick={onLogout}><LogOut size={16} />Keluar dari akun sekolah</button></DataPanel></div>;
 
