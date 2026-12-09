@@ -58,12 +58,27 @@ app.get('/api/health', async (_req, res, next) => {
 });
 
 app.use((req, _res, next) => {
-  if (req.method === 'PATCH' && req.path === '/api/me' && req.query.__classify_route === 'school') {
-    const rewrittenUrl = new URL(req.url, 'http://localhost');
+  const rewrittenUrl = new URL(req.url, 'http://localhost');
+  if (req.method === 'PATCH' && rewrittenUrl.pathname === '/api/me' && rewrittenUrl.searchParams.get('__classify_route') === 'school') {
     rewrittenUrl.pathname = '/api/school';
     rewrittenUrl.searchParams.delete('__classify_route');
-    req.url = `${rewrittenUrl.pathname}${rewrittenUrl.search}`;
   }
+
+  const memberId = rewrittenUrl.searchParams.get('__classify_member_id');
+  const memberAction = rewrittenUrl.searchParams.get('__classify_member_action');
+  if (rewrittenUrl.pathname === '/api/members' && memberId && !memberId.includes('/')) {
+    rewrittenUrl.pathname = `/api/members/${encodeURIComponent(memberId)}${memberAction === 'account' ? '/account' : ''}`;
+    rewrittenUrl.searchParams.delete('__classify_member_id');
+    rewrittenUrl.searchParams.delete('__classify_member_action');
+  }
+
+  const apiResource = rewrittenUrl.pathname.match(/^\/api\/(members|classes|attendance|payments|events)$/)?.[1];
+  const recordId = rewrittenUrl.searchParams.get('__classify_record_id');
+  if (apiResource && recordId && !recordId.includes('/')) {
+    rewrittenUrl.pathname = `/api/${apiResource}/${encodeURIComponent(recordId)}`;
+    rewrittenUrl.searchParams.delete('__classify_record_id');
+  }
+  req.url = `${rewrittenUrl.pathname}${rewrittenUrl.search}`;
   next();
 });
 

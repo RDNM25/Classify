@@ -24,6 +24,14 @@
     {
       "source": "/api/resources/:resource",
       "destination": "/api/resources/[resource]"
+    },
+    {
+      "source": "/api/members/:id/account",
+      "destination": "/api/members?__classify_member_id=:id&__classify_member_action=account"
+    },
+    {
+      "source": "/api/:resource/:id",
+      "destination": "/api/:resource?__classify_record_id=:id"
     }
   ],
   "functions": {
