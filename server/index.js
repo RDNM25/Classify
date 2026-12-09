@@ -623,6 +623,29 @@ app.patch('/api/classes/:id', async (req, res, next) => {
 
 app.get('/api/resources/:resource', async (req, res, next) => {
   try {
+    if (req.params.resource === 'presence') {
+      const schoolId = req.admin.schoolId;
+      const { data: members, error: membersError } = await supabase.from('pengguna')
+        .select('auth_uid')
+        .eq('school_id', schoolId)
+        .eq('status', 'active')
+        .not('auth_uid', 'is', null);
+      if (membersError) throw membersError;
+
+      const userIds = [...new Set((members || []).map((member) => member.auth_uid).filter(Boolean))];
+      if (!userIds.length) return res.json({ userIds: [], onlineCount: 0 });
+
+      const onlineSince = new Date(Date.now() - 2 * 60 * 1000).toISOString();
+      const { data: sessions, error: presenceError } = await supabase.from('classify_user_presence')
+        .select('user_id')
+        .in('user_id', userIds)
+        .gte('last_seen_at', onlineSince);
+      if (presenceError) throw presenceError;
+
+      const onlineUserIds = [...new Set((sessions || []).map((session) => session.user_id))];
+      return res.json({ userIds: onlineUserIds, onlineCount: onlineUserIds.length });
+    }
+
     if (req.params.resource === 'uniform-violations') {
       const schoolId = req.admin.schoolId;
       const reports = [];

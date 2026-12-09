@@ -853,6 +853,28 @@ function DataPanel({ children, className = '' }) { return <section className={`p
 function MembersView({ rows, classes, loading, query, setQuery, onEdit, onToggleStatus, onCreateAccess }) {
     const [filter, setFilter] = useState('Semua');
     const [classFilter, setClassFilter] = useState('all');
+    const [presence, setPresence] = useState({ state: 'loading', userIds: new Set(), onlineCount: 0 });
+    useEffect(() => {
+        let mounted = true;
+        const refreshPresence = async () => {
+            if (document.visibilityState !== 'visible') return;
+            try {
+                const result = await apiRequest('/resources/presence');
+                if (mounted) setPresence({ state: 'ready', userIds: new Set(result.userIds || []), onlineCount: result.onlineCount || 0 });
+            } catch {
+                if (mounted) setPresence((current) => current.state === 'ready' ? current : { ...current, state: 'error' });
+            }
+        };
+        void refreshPresence();
+        const timer = window.setInterval(refreshPresence, 30_000);
+        const onVisibilityChange = () => { if (document.visibilityState === 'visible') void refreshPresence(); };
+        document.addEventListener('visibilitychange', onVisibilityChange);
+        return () => {
+            mounted = false;
+            window.clearInterval(timer);
+            document.removeEventListener('visibilitychange', onVisibilityChange);
+        };
+    }, []);
     const classRows = rows.filter((row) => classFilter === 'all'
         || (classFilter === 'unassigned' && row.role === 'student' && !row.classId)
         || row.classId === classFilter);
@@ -870,9 +892,17 @@ function MembersView({ rows, classes, loading, query, setQuery, onEdit, onToggle
             <label className="search-field"><Search size={17} /><span className="sr-only">Cari warga sekolah</span><input type="search" name="q" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Cari nama atau nomor induk" /></label>
             <button type="button" className="icon-button export-button" aria-label="Unduh daftar" onClick={() => downloadCsv(visibleRows, 'warga-sekolah.csv')}><Download size={17} /></button>
         </search>
+        <div className={`member-live-summary ${presence.state}`} role="status" aria-live="polite">
+            <i aria-hidden="true" />
+            {presence.state === 'ready' ? `${presence.onlineCount} pengguna online` : presence.state === 'error' ? 'Status online tidak tersedia' : 'Memuat status online'}
+        </div>
         <p className="table-scroll-cue member-table-scroll-cue"><ArrowRight size={13} aria-hidden="true" />Geser tabel untuk melihat kolom lainnya</p>
-        <div className="table-wrap member-table-wrap" role="region" tabIndex={0} aria-label="Daftar warga sekolah. Gulir secara horizontal untuk melihat semua kolom."><table aria-busy={loading}><thead><tr><th>Nama</th><th>Peran</th><th>Kelas / bidang</th><th>Email</th><th>Status</th><th><span className="sr-only">Aksi</span></th></tr></thead><tbody>
-            {visibleRows.map((person, index) => <tr key={person.id}><td><span className="person-cell"><span className={`avatar person-tone-${index % 5}`}>{initials(person.fullName)}</span><span><strong>{person.fullName}</strong><small>{person.nis ? `NIS ${person.nis}` : person.subject || 'Warga sekolah'}</small></span></span></td><td><span className={`role-pill ${person.role}`}>{person.role === 'student' ? 'Siswa' : 'Guru'}</span></td><td>{person.classId ? classLabel(person.classId, classes) : person.subject || '—'}</td><td>{person.email || '—'}</td><td><span className={`status-label ${person.status === 'inactive' ? 'inactive' : ''}`}><i />{person.status === 'inactive' ? 'Nonaktif' : 'Aktif'}</span></td><td><div className="member-actions"><button className="row-more" aria-label={`Ubah data ${person.fullName}`} onClick={() => onEdit(person)}><Settings2 size={16} /></button>{!person.authUid && person.email && person.status !== 'inactive' && <button className="member-status-button member-access-button" onClick={() => onCreateAccess(person)}>Buat akses</button>}<button className="member-status-button" onClick={() => onToggleStatus(person)}>{person.status === 'inactive' ? 'Aktifkan' : 'Nonaktifkan'}</button></div></td></tr>)}
+        <div className="table-wrap member-table-wrap" role="region" tabIndex={0} aria-label="Daftar warga sekolah. Gulir secara horizontal untuk melihat semua kolom."><table aria-busy={loading}><thead><tr><th>Nama</th><th>Peran</th><th>Kelas / bidang</th><th>Email</th><th>Status akun / aplikasi</th><th><span className="sr-only">Aksi</span></th></tr></thead><tbody>
+            {visibleRows.map((person, index) => {
+                const isOnline = Boolean(person.authUid && presence.userIds.has(person.authUid));
+                const presenceState = presence.state !== 'ready' ? 'unknown' : !person.authUid ? 'unlinked' : isOnline ? 'online' : 'offline';
+                return <tr key={person.id}><td><span className="person-cell"><span className={`avatar person-tone-${index % 5}`}>{initials(person.fullName)}</span><span><strong>{person.fullName}</strong><small>{person.nis ? `NIS ${person.nis}` : person.subject || 'Warga sekolah'}</small></span></span></td><td><span className={`role-pill ${person.role}`}>{person.role === 'student' ? 'Siswa' : 'Guru'}</span></td><td>{person.classId ? classLabel(person.classId, classes) : person.subject || '—'}</td><td>{person.email || '—'}</td><td><div className="member-status-stack"><span className={`status-label ${person.status === 'inactive' ? 'inactive' : ''}`}><i />{person.status === 'inactive' ? 'Nonaktif' : 'Aktif'}</span><span className={`presence-label ${presenceState}`}><i />{presence.state !== 'ready' ? 'Tidak diketahui' : !person.authUid ? 'Belum terhubung' : isOnline ? 'Online' : 'Offline'}</span></div></td><td><div className="member-actions"><button className="row-more" aria-label={`Ubah data ${person.fullName}`} onClick={() => onEdit(person)}><Settings2 size={16} /></button>{!person.authUid && person.email && person.status !== 'inactive' && <button className="member-status-button member-access-button" onClick={() => onCreateAccess(person)}>Buat akses</button>}<button className="member-status-button" onClick={() => onToggleStatus(person)}>{person.status === 'inactive' ? 'Aktifkan' : 'Nonaktifkan'}</button></div></td></tr>;
+            })}
             {!visibleRows.length && (loading ? <TableSkeleton columns={6} label="Memuat warga sekolah…" /> : <tr><td colSpan="6"><EmptyState message="Tidak ada warga sekolah yang cocok." /></td></tr>)}
         </tbody></table></div>
         <div className="table-footer"><span>Menampilkan <strong>{visibleRows.length}</strong> warga sekolah</span></div>
