@@ -761,15 +761,17 @@ function DashboardView({ data, calendarEvents, focusedEventId, loading, onNaviga
         { name: 'Belum lunas', value: finance.pendingAmount || 0, color: 'var(--plum)' },
     ];
 
-    return <div className="dashboard-content">
-        <section className="metric-grid" aria-label="Statistik sekolah">
+    return <div className="dashboard-layout-container">
+      <div className="dashboard-content">
+        <div className="dashboard-overview-main">
+          <section className="metric-grid" aria-label="Statistik sekolah">
             <MetricCard tone="lavender" icon={<Users size={18} />} label="Total pengguna" value={loading ? '—' : totals.users ?? 0} detail={`${totals.students ?? 0} siswa · ${totals.teachers ?? 0} guru`} />
             <MetricCard tone="mint" icon={<BookOpen size={18} />} label="Total kelas" value={loading ? '—' : totals.classes ?? 0} detail="Rombongan belajar aktif" />
             <MetricCard tone="lilac" icon={<CalendarDays size={18} />} label="Kehadiran hari ini" value={loading ? '—' : `${attendanceRate}%`} detail={`${attendance.todayPresent || 0} dari ${studentCount} siswa hadir`} onClick={() => onNavigate('attendance')} />
             <MetricCard tone="green" icon={<Wallet size={18} />} label="Uang kas bulan ini" value={loading ? '—' : formatCurrency(finance.monthAmount || 0)} detail={`${finance.paidCount || 0} transaksi lunas`} onClick={() => onNavigate('payments')} />
-        </section>
+          </section>
 
-        <div className="dashboard-grid dashboard-middle">
+          <div className="dashboard-grid dashboard-middle">
             <section className="panel attendance-panel">
                 <div className="panel-heading"><div><h2>Catatan kehadiran</h2><p>Tren kehadiran siswa selama {attendanceRange} hari terakhir.</p></div><UiloraSegmented className="dashboard-range-control" ariaLabel="Rentang catatan kehadiran" value={attendanceRange} onChange={setAttendanceRange} options={[{ value: 7, label: '7 hari' }, { value: 30, label: '30 hari' }, { value: 90, label: '90 hari' }]} /></div>
                 <div className="chart-summary"><div><strong>{loading ? '—' : `${averageRangeRate}%`}</strong><span>rata-rata hari tercatat</span></div><span className="trend-pill"><ArrowUpRightIcon />Hari ini</span></div>
@@ -786,6 +788,7 @@ function DashboardView({ data, calendarEvents, focusedEventId, loading, onNaviga
                 <button className="view-all-link" onClick={() => onNavigate('events')}>Lihat semua agenda <ArrowRight size={15} /></button>
             </section>
 
+          </div>
         </div>
 
         <DashboardCalendar events={calendarEvents} focusEventId={focusedEventId} onAddEvent={(date) => onAdd('event', null, { startsAt: datetimeLocalAt(date, 9) })} />
@@ -804,6 +807,7 @@ function DashboardView({ data, calendarEvents, focusedEventId, loading, onNaviga
                 <p className="table-scroll-cue"><ArrowRight size={13} aria-hidden="true" />Geser tabel untuk melihat kolom lainnya</p><div className="table-wrap" role="region" tabIndex={0} aria-label="Pembayaran terbaru, geser secara horizontal untuk melihat semua kolom"><table className="recent-payments-table" aria-busy={loading}><thead><tr><th>Tanggal</th><th>Kelas</th><th>Uraian</th><th>Jumlah</th><th>Status</th></tr></thead><tbody>{payments.slice(0, 5).map((payment) => <tr key={payment.id}><td>{payment.createdAt?.seconds ? formatDate(new Date(payment.createdAt.seconds * 1000), { day: 'numeric', month: 'short' }) : payment.createdAt?._seconds ? formatDate(new Date(payment.createdAt._seconds * 1000), { day: 'numeric', month: 'short' }) : 'Hari ini'}</td><td>{classLabel(payment.classId, data?.classes)}</td><td><span className="recent-payment-name"><strong>{payment.studentName}</strong><small>{payment.note || 'Pembayaran sekolah'}</small></span></td><td><strong>{formatCurrency(payment.amount)}</strong></td><td><span className={`payment-status ${payment.status === 'lunas' ? 'paid' : 'pending'}`}><span />{payment.status === 'lunas' ? 'Lunas' : 'Menunggu'}</span></td></tr>)}{!payments.length && (loading ? <TableSkeleton columns={5} label="Memuat pembayaran…" /> : <tr><td colSpan="5"><EmptyState message="Belum ada pembayaran." /></td></tr>)}</tbody></table></div>
             </section>
         </div>
+      </div>
     </div>;
 }
 
