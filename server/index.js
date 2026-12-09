@@ -57,6 +57,16 @@ app.get('/api/health', async (_req, res, next) => {
   } catch (error) { next(error); }
 });
 
+app.use((req, _res, next) => {
+  if (req.method === 'PATCH' && req.path === '/api/me' && req.query.__classify_route === 'school') {
+    const rewrittenUrl = new URL(req.url, 'http://localhost');
+    rewrittenUrl.pathname = '/api/school';
+    rewrittenUrl.searchParams.delete('__classify_route');
+    req.url = `${rewrittenUrl.pathname}${rewrittenUrl.search}`;
+  }
+  next();
+});
+
 async function requireSchoolAdmin(req, res, next) {
   const token = req.headers.authorization?.match(/^Bearer (.+)$/i)?.[1];
   if (!token) return res.status(401).json({ error: 'Silakan masuk untuk melanjutkan.' });

@@ -6,6 +6,10 @@
   "regions": ["sin1"],
   "rewrites": [
     {
+      "source": "/api/school",
+      "destination": "/api/me?__classify_route=school"
+    },
+    {
       "source": "/api/backup/restore",
       "destination": "/api/resources/backup/restore"
     },
