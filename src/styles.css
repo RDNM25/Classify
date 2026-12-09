@@ -414,9 +414,17 @@ dialog::backdrop { overflow: hidden; overscroll-behavior: contain; }
 }
 
 .content-stack { display: grid; gap: 16px; }
+.attendance-controls { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
 .attendance-type-filter { display: flex; align-items: center; }
 .attendance-role-segment { width: min(100%, 310px); background: var(--surface-soft); }
 .attendance-role-segment .uilora-segmented__item { min-height: 38px; flex: 1; }
+.attendance-date-filter { display: inline-flex; align-items: center; gap: 9px; min-height: 40px; padding: 0 12px; border: 1px solid var(--line); border-radius: var(--radius-pill); color: var(--text-soft); background: var(--surface); transition: border-color 160ms ease, box-shadow 160ms ease; }
+.attendance-date-filter > span { color: var(--text-muted); font-size: 11px; font-weight: 650; white-space: nowrap; }
+.attendance-date-filter > svg { flex: 0 0 auto; color: var(--plum-strong); }
+.attendance-date-filter input { width: 145px; min-width: 0; min-height: 36px; padding: 0; border: 0; border-radius: 0; outline: 0; color: var(--text-strong); background: transparent; font: inherit; font-size: 12px; font-weight: 680; }
+.attendance-date-filter:focus-within { border-color: var(--focus); box-shadow: 0 0 0 3px color-mix(in srgb, var(--focus) 14%, transparent); }
+.attendance-date-filter input:focus-visible { outline: 2px solid var(--focus); outline-offset: 3px; border-radius: 4px; }
+:root[data-theme='dark'] .attendance-date-filter input { color-scheme: dark; }
 .attendance-metrics { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 13px; }
 .attendance-metric { display: grid; gap: 5px; min-height: 112px; padding: 15px; border: 1px solid var(--line); border-radius: 14px; background: var(--surface); }
 .attendance-metric > span { color: var(--text-soft); font-size: 9px; font-weight: 700; }
@@ -706,6 +714,10 @@ dialog::backdrop { overflow: hidden; overscroll-behavior: contain; }
   .class-summary-row { gap: 9px; padding: 13px; }
   .class-summary-row p { max-width: 150px; font-size: 8px; line-height: 1.5; }
   .attendance-metrics { gap: 9px; }
+  .attendance-controls { align-items: stretch; }
+  .attendance-type-filter, .attendance-role-segment { width: 100%; max-width: none; }
+  .attendance-date-filter { justify-content: space-between; min-height: 44px; }
+  .attendance-date-filter input { width: min(52vw, 172px); min-height: 40px; }
   .attendance-metric { min-height: 99px; padding: 11px; }
   .attendance-metric > strong { font-size: 21px; }
   .section-toolbar { align-items: flex-start; padding: 14px; }

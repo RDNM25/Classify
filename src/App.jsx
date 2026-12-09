@@ -85,6 +85,7 @@ function App() {
     const [focusedEventId, setFocusedEventId] = useState(null);
     const [pageData, setPageData] = useState({});
     const [attendanceMemberType, setAttendanceMemberType] = useState('student');
+    const [attendanceSelectedDate, setAttendanceSelectedDate] = useState(() => dateInputValue());
     const [loading, setLoading] = useState(false);
     const [pageError, setPageError] = useState('');
     const [notice, setNotice] = useState('');
@@ -409,11 +410,13 @@ function App() {
                 const memberType = payload.memberType === 'teacher' ? 'teacher' : 'student';
                 const memberId = payload.memberId || payload.studentId || payload.teacherId;
                 const member = (memberType === 'teacher' ? pageData.teachers : pageData.students)?.find((entry) => entry.id === memberId);
+                const attendanceDate = payload.date || dialog.record?.date || attendanceSelectedDate || dateInputValue();
                 await apiRequest(`/attendance${recordId ? `/${recordId}` : ''}`, {
                     method,
-                    body: JSON.stringify({ memberType, memberId, date: new Date().toISOString().slice(0, 10), status: payload.status, ...(memberType === 'student' ? { classId: member?.classId || '' } : {}) }),
+                    body: JSON.stringify({ memberType, memberId, date: attendanceDate, status: payload.status, ...(memberType === 'student' ? { classId: member?.classId || '' } : {}) }),
                 });
                 setAttendanceMemberType(memberType);
+                if (!recordId) setAttendanceSelectedDate(attendanceDate);
             }
             if (['subjects', 'schedules', 'assignments', 'grades', 'uniforms', 'duties'].includes(dialog.type)) {
                 if (dialog.type === 'assignments') payload.dueAt = new Date(payload.dueAt).toISOString();
@@ -619,7 +622,7 @@ function App() {
                         </div>
                         {activePage !== 'settings' && <div className="heading-actions">
                             <span className="date-chip"><CalendarDays size={16} />{formatDate()}</span>
-                            {['members', 'classes', 'attendance', 'payments'].includes(activePage) && <button className="button button-primary" onClick={() => openDialog(pageToDialog(activePage))}><Plus size={17} />{getAddLabel(activePage)}</button>}
+                            {['members', 'classes', 'attendance', 'payments'].includes(activePage) && <button className="button button-primary" onClick={() => openDialog(pageToDialog(activePage), null, activePage === 'attendance' ? { memberType: attendanceMemberType, date: attendanceSelectedDate } : {})}><Plus size={17} />{getAddLabel(activePage)}</button>}
                         </div>}
                     </div>
 
@@ -631,7 +634,7 @@ function App() {
                         {activePage === 'dashboard' && <DashboardView data={dashboard} calendarEvents={pageData.calendarEvents || []} focusedEventId={focusedEventId} loading={loading} onNavigate={navigateTo} onAdd={openDialog} onAddAssignment={openAssignmentDialog} onFocusEvent={(event) => { setFocusedEventId(event.id); document.getElementById('dashboard-calendar-title')?.scrollIntoView({ behavior: 'smooth', block: 'start' }); }} />}
                         {activePage === 'members' && <MembersView rows={pageData.members || []} classes={pageData.classes || []} loading={loading} query={searchQuery} setQuery={setSearchQuery} onEdit={(record) => openDialog('member', record)} onToggleStatus={toggleMemberStatus} onCreateAccess={createMemberAccess} onViewProfile={setStudentProfile} />}
                         {activePage === 'classes' && <ClassManagementView rows={pageData.classes || []} students={pageData.students || []} loading={loading} onEdit={(record) => openDialog('class', record)} onManageStudents={() => { setSearchQuery(''); navigateTo('members'); }} onViewStats={openClassStats} onViewStudent={setStudentProfile} />}
-                        {activePage === 'attendance' && <AttendanceView rows={pageData.attendance || []} students={pageData.students || []} teachers={pageData.teachers || []} classes={pageData.classes || []} memberType={attendanceMemberType} onMemberTypeChange={setAttendanceMemberType} loading={loading} onRecord={() => openDialog('attendance', null, { memberType: attendanceMemberType })} onEdit={(record) => openDialog('attendance', record)} />}
+                        {activePage === 'attendance' && <AttendanceView rows={pageData.attendance || []} students={pageData.students || []} teachers={pageData.teachers || []} classes={pageData.classes || []} memberType={attendanceMemberType} onMemberTypeChange={setAttendanceMemberType} selectedDate={attendanceSelectedDate} onDateChange={setAttendanceSelectedDate} loading={loading} onRecord={() => openDialog('attendance', null, { memberType: attendanceMemberType, date: attendanceSelectedDate })} onEdit={(record) => openDialog('attendance', record)} />}
                         {activePage === 'payments' && <PaymentsView rows={pageData.payments || []} classes={pageData.classes || []} loading={loading} onEdit={(record) => openDialog('payment', record)} />}
                         {activePage === 'events' && <ManagementWorkspace variant="academic" data={pageData} loading={loading} school={school} onAdd={openDialog} onEdit={(type, record) => openDialog(type, record)} onSaveSchool={saveSchoolSettings} />}
                         {activePage === 'admin' && <ManagementWorkspace variant="admin" data={pageData} loading={loading} school={school} onAdd={openDialog} onEdit={(type, record) => openDialog(type, record)} onSaveSchool={saveSchoolSettings} onRefreshViolations={async () => { const result = await apiRequest('/resources/uniform-violations'); setPageData((data) => ({ ...data, uniformViolations: result.items })); }} />}
@@ -913,29 +916,31 @@ function MembersView({ rows, classes, loading, query, setQuery, onEdit, onToggle
     </DataPanel>;
 }
 
-function AttendanceView({ rows, students, teachers, classes, memberType, onMemberTypeChange, loading, onRecord, onEdit }) {
-    const today = new Date().toISOString().slice(0, 10);
-    const allTodayRows = rows.filter((item) => item.date === today);
-    const todayRows = allTodayRows.filter((item) => (item.memberType || (item.teacherId ? 'teacher' : 'student')) === memberType);
+function AttendanceView({ rows, students, teachers, classes, memberType, onMemberTypeChange, selectedDate, onDateChange, loading, onRecord, onEdit }) {
+    const selectedDateRows = rows.filter((item) => item.date === selectedDate);
+    const selectedRows = selectedDateRows.filter((item) => (item.memberType || (item.teacherId ? 'teacher' : 'student')) === memberType);
     const people = memberType === 'teacher' ? teachers : students;
     const personNames = new Map(people.map((person) => [person.id, person.fullName]));
     const activePeople = people.filter((person) => person.status !== 'inactive');
     const memberIdForRow = (item) => memberType === 'teacher' ? item.teacherId : item.studentId;
-    const recordedCount = new Set(todayRows.map(memberIdForRow).filter(Boolean)).size;
+    const recordedCount = new Set(selectedRows.map(memberIdForRow).filter(Boolean)).size;
     const totalStudents = students.filter((person) => person.status !== 'inactive').length;
     const totalTeachers = teachers.filter((person) => person.status !== 'inactive').length;
     const counts = { hadir: 0, izin: 0, sakit: 0, alpa: 0 };
-    todayRows.forEach((item) => { counts[item.status] = (counts[item.status] || 0) + 1; });
+    selectedRows.forEach((item) => { counts[item.status] = (counts[item.status] || 0) + 1; });
     const typeOptions = [
         { value: 'student', label: 'Siswa', count: totalStudents },
         { value: 'teacher', label: 'Guru', count: totalTeachers },
     ];
     const peopleLabel = memberType === 'teacher' ? 'guru' : 'siswa';
     return <div className="content-stack">
-        <div className="attendance-type-filter"><UiloraSegmented className="attendance-role-segment" ariaLabel="Jenis kehadiran" value={memberType} onChange={onMemberTypeChange} options={typeOptions} /></div>
+        <search className="attendance-controls" aria-label="Filter daftar kehadiran">
+            <div className="attendance-type-filter"><UiloraSegmented className="attendance-role-segment" ariaLabel="Jenis kehadiran" value={memberType} onChange={onMemberTypeChange} options={typeOptions} /></div>
+            <label className="attendance-date-filter" htmlFor="attendance-date-filter"><CalendarDays size={17} aria-hidden="true" /><span>Lihat tanggal</span><input id="attendance-date-filter" name="attendanceDate" type="date" value={selectedDate} required onChange={(event) => { if (event.target.value) onDateChange(event.target.value); }} /></label>
+        </search>
         <div className="attendance-metrics"><div className="attendance-metric metric-mint"><span>Hadir</span><strong>{counts.hadir}</strong><small><Check size={14} />{peopleLabel[0].toUpperCase() + peopleLabel.slice(1)} tercatat hadir</small></div><div className="attendance-metric metric-lilac"><span>Izin</span><strong>{counts.izin}</strong><small><ArrowDownLeft size={14} />Dengan keterangan</small></div><div className="attendance-metric metric-peach"><span>Sakit</span><strong>{counts.sakit}</strong><small><ArrowDownRight size={14} />Dengan keterangan</small></div><div className="attendance-metric metric-white"><span>Belum tercatat</span><strong>{Math.max(0, activePeople.length - recordedCount)}</strong><small><Clock3 size={14} />Dari {activePeople.length} {peopleLabel} aktif</small></div></div>
-        <DataPanel><div className="section-toolbar"><div><h2>Daftar kehadiran {peopleLabel}</h2><p>{formatDate(new Date(), { weekday: 'long', day: 'numeric', month: 'long' })}</p></div><button className="button button-soft" onClick={onRecord}><Plus size={16} />Catat kehadiran</button></div>
-            <div className="table-wrap"><table aria-busy={loading}><thead><tr><th>Nama {peopleLabel}</th><th>{memberType === 'teacher' ? 'Mata pelajaran' : 'Kelas'}</th><th>Tanggal</th><th>Status</th><th><span className="sr-only">Aksi</span></th></tr></thead><tbody>{todayRows.map((item, index) => { const personName = (memberType === 'teacher' ? item.teacherName : item.studentName) || personNames.get(memberIdForRow(item)) || `${peopleLabel[0].toUpperCase() + peopleLabel.slice(1)} tidak ditemukan`; return <tr key={item.id}><td><span className="person-cell"><span className={`avatar person-tone-${index % 5}`}>{initials(personName)}</span><strong>{personName}</strong></span></td><td>{memberType === 'teacher' ? (teachers.find((teacher) => teacher.id === item.teacherId)?.subject || '—') : classLabel(item.classId, classes)}</td><td>{formatDate(new Date(`${item.date}T12:00:00`), { day: 'numeric', month: 'long' })}</td><td><span className={`attendance-status ${item.status}`}>{attendanceLabel(item.status)}</span></td><td><button className="row-more" aria-label={`Ubah kehadiran ${personName}`} onClick={() => onEdit({ ...item, [memberType === 'teacher' ? 'teacherName' : 'studentName']: personName })}><Settings2 size={16} /></button></td></tr>; })}{!todayRows.length && (loading ? <TableSkeleton columns={5} label="Memuat kehadiran…" /> : <tr><td colSpan="5"><EmptyState message={`Belum ada catatan kehadiran ${peopleLabel} untuk hari ini.`} /></td></tr>)}</tbody></table></div>
+        <DataPanel><div className="section-toolbar"><div><h2>Daftar kehadiran {peopleLabel}</h2><p>{formatDate(new Date(`${selectedDate}T12:00:00`), { weekday: 'long', day: 'numeric', month: 'long' })}</p></div><button className="button button-soft" onClick={onRecord}><Plus size={16} />Catat kehadiran</button></div>
+            <div className="table-wrap"><table aria-busy={loading}><thead><tr><th>Nama {peopleLabel}</th><th>{memberType === 'teacher' ? 'Mata pelajaran' : 'Kelas'}</th><th>Tanggal</th><th>Status</th><th><span className="sr-only">Aksi</span></th></tr></thead><tbody>{selectedRows.map((item, index) => { const personName = (memberType === 'teacher' ? item.teacherName : item.studentName) || personNames.get(memberIdForRow(item)) || `${peopleLabel[0].toUpperCase() + peopleLabel.slice(1)} tidak ditemukan`; return <tr key={item.id}><td><span className="person-cell"><span className={`avatar person-tone-${index % 5}`}>{initials(personName)}</span><strong>{personName}</strong></span></td><td>{memberType === 'teacher' ? (teachers.find((teacher) => teacher.id === item.teacherId)?.subject || '—') : classLabel(item.classId, classes)}</td><td>{formatDate(new Date(`${item.date}T12:00:00`), { day: 'numeric', month: 'long' })}</td><td><span className={`attendance-status ${item.status}`}>{attendanceLabel(item.status)}</span></td><td><button className="row-more" aria-label={`Ubah kehadiran ${personName}`} onClick={() => onEdit({ ...item, [memberType === 'teacher' ? 'teacherName' : 'studentName']: personName })}><Settings2 size={16} /></button></td></tr>; })}{!selectedRows.length && (loading ? <TableSkeleton columns={5} label="Memuat kehadiran…" /> : <tr><td colSpan="5"><EmptyState message={`Belum ada catatan kehadiran ${peopleLabel} pada tanggal ini.`} /></td></tr>)}</tbody></table></div>
             <div className="table-footer"><span>Catatan tersimpan di data sekolah.</span><span className="live-mini"><i />Terbaru</span></div>
         </DataPanel>
     </div>;
@@ -1039,7 +1044,7 @@ function RecordDialog({ type, record, initialValues = {}, students, classes, tea
     const content = {
         member: { title: record ? 'Ubah data warga' : 'Tambah warga sekolah', subtitle: 'Kelola profil siswa atau guru.', action: 'Simpan data' },
         class: { title: record ? 'Ubah kelas' : 'Tambah kelas', subtitle: 'Atur tingkat, tahun ajaran, dan wali kelas.', action: 'Simpan kelas' },
-        attendance: { title: record ? 'Ubah kehadiran' : 'Catat kehadiran', subtitle: `Simpan status kehadiran ${attendanceMemberType === 'teacher' ? 'guru' : 'siswa'} untuk hari ini.`, action: 'Simpan kehadiran' },
+        attendance: { title: record ? 'Ubah kehadiran' : 'Catat kehadiran', subtitle: `Simpan status kehadiran ${attendanceMemberType === 'teacher' ? 'guru' : 'siswa'} untuk tanggal yang dipilih.`, action: 'Simpan kehadiran' },
         payment: { title: 'Catat pembayaran', subtitle: 'Tambahkan transaksi ke catatan keuangan.', action: 'Simpan pembayaran' },
         event: { title: record ? 'Ubah agenda' : 'Tambah agenda', subtitle: 'Bagikan kegiatan dan informasi sekolah.', action: 'Simpan agenda' },
         subjects: { title: record ? 'Ubah mata pelajaran' : 'Tambah mata pelajaran', subtitle: 'Tentukan guru pengampu dan periode belajar.', action: 'Simpan mapel' },
@@ -1075,7 +1080,8 @@ function RecordDialog({ type, record, initialValues = {}, students, classes, tea
                 <input type="hidden" name="memberType" value={attendanceMemberType} />
                 <label>Nama {attendanceMemberType === 'teacher' ? 'guru' : 'siswa'}<select name={record ? undefined : 'memberId'} value={savedAttendanceId} required autoFocus={!record} disabled={Boolean(record)} onChange={(event) => setAttendanceMemberId(event.target.value)}><option value="">Pilih {attendanceMemberType === 'teacher' ? 'guru' : 'siswa'}</option>{record && !attendancePeople.some((person) => person.id === savedAttendanceId) && <option value={savedAttendanceId}>{savedAttendanceName}</option>}{attendancePeople.map((person) => <option key={person.id} value={person.id}>{person.fullName}{attendanceMemberType === 'teacher' ? (person.subject ? ` · ${person.subject}` : '') : ` · ${classLabel(person.classId, classes)}`}</option>)}</select></label>
                 {record && <input type="hidden" name="memberId" value={savedAttendanceId} />}
-                <label>Status kehadiran<select name="status" defaultValue={value('status', 'hadir')} required><option value="hadir">Hadir</option><option value="izin">Izin</option><option value="sakit">Sakit</option><option value="alpa">Tanpa keterangan</option></select></label><p className="form-hint">{record ? `Tanggal: ${formatDate(new Date(`${record.date}T12:00:00`))}` : 'Tanggal dicatat sebagai hari ini.'}</p>
+                <label>Tanggal kehadiran<input type="date" name="date" defaultValue={value('date', dateInputValue())} required disabled={Boolean(record)} /></label>
+                <label>Status kehadiran<select name="status" defaultValue={value('status', 'hadir')} required><option value="hadir">Hadir</option><option value="izin">Izin</option><option value="sakit">Sakit</option><option value="alpa">Tanpa keterangan</option></select></label><p className="form-hint">{record ? 'Tanggal catatan tidak diubah saat mengedit.' : 'Tanggal awal mengikuti filter. Anda dapat memilih tanggal lain.'}</p>
             </>}
             {type === 'payment' && <><label>Nama siswa<select name="studentId" defaultValue={value('studentId')} required autoFocus><option value="">Pilih siswa</option>{activeStudents.map((item) => <option key={item.id} value={item.id}>{item.fullName} · {classLabel(item.classId, classes)}</option>)}</select></label><label>Jumlah pembayaran<input name="amount" type="number" min="1" step="1000" defaultValue={value('amount')} placeholder="150000" required /></label><label>Catatan<input name="note" defaultValue={value('note')} placeholder="Iuran kelas bulan ini" /></label><label>Status pembayaran<select name="status" defaultValue={value('status', 'lunas')}><option value="lunas">Lunas</option><option value="menunggu">Menunggu</option></select></label></>}
             {type === 'event' && <>
