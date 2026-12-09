@@ -747,15 +747,18 @@ function DashboardView({ data, calendarEvents, focusedEventId, loading, onNaviga
     const attendance = data?.attendance || {};
     const history = attendance.history || [];
     const [attendanceRange, setAttendanceRange] = useState(7);
+    const [financePeriod, setFinancePeriod] = useState('thisMonth');
     const payments = data?.payments || [];
     const events = data?.upcomingEvents || [];
     const assignments = data?.ongoingAssignments || [];
     const assignmentCount = data?.ongoingAssignmentCount ?? assignments.length;
     const finance = data?.finance || {};
+    const periodFinance = finance.periods?.[financePeriod] || { paidAmount: 0, pendingAmount: 0, paidCount: 0 };
+    const financePeriodLabel = { thisMonth: 'Bulan ini', lastMonth: 'Bulan lalu', all: 'Semua waktu' }[financePeriod];
     const studentCount = totals.students || 0;
     const attendanceRate = studentCount ? Math.round((attendance.todayPresent / studentCount) * 100) : 0;
-    const paymentTotal = (finance.paidAmount || 0) + (finance.pendingAmount || 0);
-    const paymentRate = paymentTotal ? Math.round((finance.paidAmount / paymentTotal) * 100) : 0;
+    const paymentTotal = periodFinance.paidAmount + periodFinance.pendingAmount;
+    const paymentRate = paymentTotal ? Math.round((periodFinance.paidAmount / paymentTotal) * 100) : 0;
     const rangeEnd = new Date();
     rangeEnd.setUTCHours(0, 0, 0, 0);
     const historyByDate = new Map(history.map((item) => [item.date, item]));
@@ -771,8 +774,8 @@ function DashboardView({ data, calendarEvents, focusedEventId, loading, onNaviga
     const recordedChartHistory = chartHistory.filter((item) => item.recorded);
     const averageRangeRate = recordedChartHistory.length ? Math.round(recordedChartHistory.reduce((sum, item) => sum + item.rate, 0) / recordedChartHistory.length) : 0;
     const financeChart = [
-        { name: 'Lunas', value: finance.paidAmount || 0, color: 'var(--mint-strong)' },
-        { name: 'Belum lunas', value: finance.pendingAmount || 0, color: 'var(--plum)' },
+        { name: 'Lunas', value: periodFinance.paidAmount, color: 'var(--mint-strong)' },
+        { name: 'Belum lunas', value: periodFinance.pendingAmount, color: 'var(--plum)' },
     ];
 
     return <div className="dashboard-layout-container">
@@ -782,7 +785,7 @@ function DashboardView({ data, calendarEvents, focusedEventId, loading, onNaviga
             <MetricCard tone="lavender" icon={<Users size={18} />} label="Total pengguna" value={loading ? '—' : totals.users ?? 0} detail={`${totals.students ?? 0} siswa · ${totals.teachers ?? 0} guru`} />
             <MetricCard tone="mint" icon={<BookOpen size={18} />} label="Total kelas" value={loading ? '—' : totals.classes ?? 0} detail="Rombongan belajar aktif" />
             <MetricCard tone="lilac" icon={<CalendarDays size={18} />} label="Kehadiran hari ini" value={loading ? '—' : `${attendanceRate}%`} detail={`${attendance.todayPresent || 0} dari ${studentCount} siswa hadir`} onClick={() => onNavigate('attendance')} />
-            <MetricCard tone="green" icon={<Wallet size={18} />} label="Uang kas bulan ini" value={loading ? '—' : formatCurrency(finance.monthAmount || 0)} detail={`${finance.paidCount || 0} transaksi lunas`} onClick={() => onNavigate('payments')} />
+            <MetricCard tone="green" icon={<Wallet size={18} />} label="Uang kas bulan ini" value={loading ? '—' : formatCurrency(finance.monthAmount || 0)} detail={`${finance.periods?.thisMonth?.paidCount || 0} transaksi lunas`} onClick={() => onNavigate('payments')} />
           </section>
 
           <div className="dashboard-grid dashboard-middle">
@@ -823,10 +826,10 @@ function DashboardView({ data, calendarEvents, focusedEventId, loading, onNaviga
 
         <div className="dashboard-bottom">
             <section className="panel finance-panel">
-                <div className="panel-heading"><div><h2>Uang kas</h2><p>Ringkasan pembayaran terbaru.</p></div><button className="select-pill" onClick={() => onNavigate('payments')}>Bulan ini <ChevronDown size={14} /></button></div>
+                <div className="panel-heading"><div><h2>Uang kas</h2><p>Ringkasan pembayaran {financePeriodLabel.toLowerCase()}.</p></div><select className="select-pill" aria-label="Periode uang kas" value={financePeriod} onChange={(event) => setFinancePeriod(event.target.value)}><option value="thisMonth">Bulan ini</option><option value="lastMonth">Bulan lalu</option><option value="all">Semua waktu</option></select></div>
                 <div className="finance-chart-layout">
                     <div className="donut-wrap"><Suspense fallback={<div className="chart-empty"><LoadingStatus>Menyiapkan grafik…</LoadingStatus></div>}><FinanceDonut data={financeChart} /></Suspense><div className="donut-center"><strong>{paymentRate}%</strong><span>Lunas</span></div></div>
-                    <div className="finance-legend"><div><span className="legend-label"><i className="legend-mint" />Lunas</span><strong>{formatCurrency(finance.paidAmount || 0)}</strong></div><div><span className="legend-label"><i className="legend-lilac" />Belum lunas</span><strong>{formatCurrency(finance.pendingAmount || 0)}</strong></div><div className="finance-total"><span className="legend-label"><Wallet size={14} />Terkumpul bulan ini</span><strong>{formatCurrency(finance.monthAmount || 0)}</strong></div></div>
+                    <div className="finance-legend"><div><span className="legend-label"><i className="legend-mint" />Lunas</span><strong>{formatCurrency(periodFinance.paidAmount)}</strong></div><div><span className="legend-label"><i className="legend-lilac" />Belum lunas</span><strong>{formatCurrency(periodFinance.pendingAmount)}</strong></div><div className="finance-total"><span className="legend-label"><Wallet size={14} />Terkumpul {financePeriodLabel.toLowerCase()}</span><strong>{formatCurrency(periodFinance.paidAmount)}</strong></div></div>
                 </div>
             </section>
 

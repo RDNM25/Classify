@@ -332,14 +332,29 @@ app.get('/api/dashboard', async (req, res, next) => {
       byDay.set(item.date, entry);
     });
     const payments = paymentsSnap.docs.map(asRecord);
-    const paidAmount = payments.filter((item) => item.status === 'lunas').reduce((sum, item) => sum + (Number(item.amount) || 0), 0);
-    const pendingAmount = payments.filter((item) => item.status !== 'lunas').reduce((sum, item) => sum + (Number(item.amount) || 0), 0);
-    const currentMonthStart = new Date();
-    currentMonthStart.setDate(1);
-    currentMonthStart.setHours(0, 0, 0, 0);
-    const monthAmount = payments
-      .filter((item) => item.status === 'lunas' && parseDate(item.createdAt) >= currentMonthStart)
-      .reduce((sum, item) => sum + (Number(item.amount) || 0), 0);
+    const currentMonthStart = new Date(now.getFullYear(), now.getMonth(), 1);
+    const nextMonthStart = new Date(now.getFullYear(), now.getMonth() + 1, 1);
+    const previousMonthStart = new Date(now.getFullYear(), now.getMonth() - 1, 1);
+    const summarizePayments = (items) => items.reduce((summary, item) => {
+      const amount = Number(item.amount) || 0;
+      if (item.status === 'lunas') {
+        summary.paidAmount += amount;
+        summary.paidCount += 1;
+      } else {
+        summary.pendingAmount += amount;
+        summary.pendingCount += 1;
+      }
+      return summary;
+    }, { paidAmount: 0, pendingAmount: 0, paidCount: 0, pendingCount: 0 });
+    const paymentsInPeriod = (start, end) => payments.filter((item) => {
+      const date = parseDate(item.createdAt);
+      return date && date >= start && date < end;
+    });
+    const financePeriods = {
+      thisMonth: summarizePayments(paymentsInPeriod(currentMonthStart, nextMonthStart)),
+      lastMonth: summarizePayments(paymentsInPeriod(previousMonthStart, currentMonthStart)),
+      all: summarizePayments(payments),
+    };
     const upcomingEvents = eventsSnap.docs.map(asRecord)
       .filter((event) => parseDate(event.startsAt) >= now)
       .slice(0, 4);
@@ -354,7 +369,7 @@ app.get('/api/dashboard', async (req, res, next) => {
         history: [...byDay.values()].sort((a, b) => a.date.localeCompare(b.date)).slice(-90),
       },
       payments: payments.slice(0, 8),
-      finance: { paidAmount, pendingAmount, monthAmount, paidCount: payments.filter((item) => item.status === 'lunas').length, pendingCount: payments.filter((item) => item.status !== 'lunas').length },
+      finance: { ...financePeriods.all, monthAmount: financePeriods.thisMonth.paidAmount, periods: financePeriods },
       upcomingEvents,
       ongoingAssignments: ongoingAssignments.slice(0, 4),
       ongoingAssignmentCount: ongoingAssignments.length,
