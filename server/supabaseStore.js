@@ -135,7 +135,7 @@ const coreFields = {
   schedules: ['classId', 'subjectId', 'teacherId', 'dayOfWeek', 'startTime', 'endTime', 'location', 'semester', 'academicYear', 'status', 'createdAt', 'updatedAt'],
   assignments: ['title', 'description', 'type', 'startsAt', 'dueAt', 'classId', 'subjectId', 'teacherId', 'maxScore', 'semester', 'academicYear', 'status', 'createdAt', 'updatedAt'],
   grades: ['taskId', 'studentId', 'classId', 'subjectId', 'assessmentName', 'score', 'maxScore', 'date', 'note', 'semester', 'academicYear', 'status', 'createdAt', 'updatedAt'],
-  attendance: ['studentId', 'classId', 'scheduleId', 'date', 'status', 'note', 'updatedAt', 'updatedBy'],
+  attendance: ['studentId', 'teacherId', 'memberType', 'classId', 'scheduleId', 'date', 'status', 'note', 'updatedAt', 'updatedBy'],
   payments: ['studentId', 'classId', 'type', 'amount', 'paidAt', 'proof', 'status', 'recordedBy', 'note', 'createdAt', 'updatedAt'],
   events: ['title', 'type', 'location', 'description', 'classId', 'startsAt', 'endsAt', 'status', 'createdAt', 'updatedAt'],
   uniforms: ['name', 'day', 'description', 'notes', 'status', 'createdAt', 'updatedAt'],
@@ -269,6 +269,7 @@ function coreDbRow(collection, schoolId, id, value) {
   if (collection === 'attendance') return {
     ...common,
     siswa_id: textOrNull(data.studentId),
+    guru_id: textOrNull(data.teacherId),
     kelas_id: textOrNull(data.classId),
     jadwal_id: textOrNull(data.scheduleId),
     tanggal: dateOrNull(data.date),
@@ -432,7 +433,9 @@ function legacyCoreData(collection, row, classId = null) {
   };
   if (collection === 'attendance') return {
     ...extra,
-    studentId: row.siswa_id,
+    memberType: row.guru_id ? 'teacher' : 'student',
+    ...(row.siswa_id ? { studentId: row.siswa_id } : {}),
+    ...(row.guru_id ? { teacherId: row.guru_id } : {}),
     ...(row.kelas_id ? { classId: row.kelas_id } : {}),
     ...(row.jadwal_id ? { scheduleId: row.jadwal_id } : {}),
     date: row.tanggal,

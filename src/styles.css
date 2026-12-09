@@ -414,6 +414,9 @@ dialog::backdrop { overflow: hidden; overscroll-behavior: contain; }
 }
 
 .content-stack { display: grid; gap: 16px; }
+.attendance-type-filter { display: flex; align-items: center; }
+.attendance-role-segment { width: min(100%, 310px); background: var(--surface-soft); }
+.attendance-role-segment .uilora-segmented__item { min-height: 38px; flex: 1; }
 .attendance-metrics { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 13px; }
 .attendance-metric { display: grid; gap: 5px; min-height: 112px; padding: 15px; border: 1px solid var(--line); border-radius: 14px; background: var(--surface); }
 .attendance-metric > span { color: var(--text-soft); font-size: 9px; font-weight: 700; }

@@ -370,6 +370,7 @@ app.get('/api/dashboard', async (req, res, next) => {
     const todayAttendance = attendance.filter((item) => item.date === today && activeStudentIds.has(item.studentId));
     const byDay = new Map();
     attendance.forEach((item) => {
+      if (!activeStudentIds.has(item.studentId)) return;
       const entry = byDay.get(item.date) || { date: item.date, hadir: 0, izin: 0, sakit: 0, alpa: 0 };
       entry[item.status] = (entry[item.status] || 0) + 1;
       byDay.set(item.date, entry);
@@ -724,33 +725,51 @@ app.patch('/api/resources/:resource/:id', async (req, res, next) => {
 app.get('/api/attendance', async (req, res, next) => {
   try {
     const date = cleanString(req.query.date, 10);
-    const [snap, membersSnap] = await Promise.all([
+    const [snap, studentsSnap, teachersSnap] = await Promise.all([
       schoolRef(req, 'attendance').orderBy('date', 'desc').get(),
       schoolRef(req, 'members').where('role', '==', 'student').get(),
+      schoolRef(req, 'members').where('role', '==', 'teacher').get(),
     ]);
-    const studentNames = new Map(membersSnap.docs.map((member) => [member.id, member.data().fullName]));
+    const studentNames = new Map(studentsSnap.docs.map((member) => [member.id, member.data().fullName]));
+    const teacherNames = new Map(teachersSnap.docs.map((member) => [member.id, member.data().fullName]));
     const attendance = snap.docs.map(asRecord)
       .filter((item) => !date || item.date === date)
-      .map((item) => ({ ...item, studentName: item.studentName || studentNames.get(item.studentId) || '' }));
+      .map((item) => {
+        const memberType = item.memberType === 'teacher' || item.teacherId ? 'teacher' : 'student';
+        return memberType === 'teacher'
+          ? { ...item, memberType, teacherName: item.teacherName || teacherNames.get(item.teacherId) || '' }
+          : { ...item, memberType, studentName: item.studentName || studentNames.get(item.studentId) || '' };
+      });
     res.json({ attendance });
   } catch (error) { next(error); }
 });
 
 app.post('/api/attendance', async (req, res, next) => {
-  const studentId = cleanString(req.body.studentId, 80);
+  const memberType = cleanString(req.body.memberType, 20) || 'student';
+  if (!['student', 'teacher'].includes(memberType)) return res.status(400).json({ error: 'Pilih siswa atau guru untuk mencatat kehadiran.' });
+  const memberId = cleanString(req.body.memberId || req.body.studentId || req.body.teacherId, 80);
   const date = cleanString(req.body.date, 10);
   const status = cleanString(req.body.status, 20);
-  if (!studentId || !/^\d{4}-\d{2}-\d{2}$/.test(date) || !['hadir', 'izin', 'sakit', 'alpa'].includes(status)) {
+  if (!memberId || !/^\d{4}-\d{2}-\d{2}$/.test(date) || !['hadir', 'izin', 'sakit', 'alpa'].includes(status)) {
     return res.status(400).json({ error: 'Data kehadiran belum lengkap atau tidak valid.' });
   }
   try {
-    const memberSnap = await schoolRef(req, 'members').doc(studentId).get();
-    if (!memberSnap.exists || memberSnap.data().role !== 'student') return res.status(404).json({ error: 'Siswa tidak ditemukan.' });
+    const memberSnap = await schoolRef(req, 'members').doc(memberId).get();
+    if (!memberSnap.exists || memberSnap.data().role !== memberType) return res.status(404).json({ error: `${memberType === 'teacher' ? 'Guru' : 'Siswa'} tidak ditemukan.` });
     const member = memberSnap.data();
-    const record = { studentId, studentName: member.fullName, classId: member.classId || '', date, status, updatedAt: FieldValue.serverTimestamp(), updatedBy: req.admin.uid };
-    const id = `${date}_${studentId}`;
+    const record = {
+      memberType,
+      ...(memberType === 'teacher'
+        ? { teacherId: memberId, teacherName: member.fullName }
+        : { studentId: memberId, studentName: member.fullName, classId: member.classId || '' }),
+      date,
+      status,
+      updatedAt: FieldValue.serverTimestamp(),
+      updatedBy: req.admin.uid,
+    };
+    const id = memberType === 'teacher' ? `${date}_teacher_${memberId}` : `${date}_${memberId}`;
     await schoolRef(req, 'attendance').doc(id).set(record, { merge: true });
-    await writeAudit(req, 'upsert', 'attendance', id, { studentId, status, date });
+    await writeAudit(req, 'upsert', 'attendance', id, { memberId, memberType, status, date });
     res.json({ attendance: { id, ...record } });
   } catch (error) { next(error); }
 });
