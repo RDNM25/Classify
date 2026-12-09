@@ -5,7 +5,7 @@ import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import Lenis from 'lenis';
 import { motion, useMotionValue, useReducedMotion, useSpring } from 'motion/react';
 import {
-    ArrowDownLeft, ArrowDownRight, ArrowLeft, ArrowRight, Bell, BookOpen, CalendarDays, Check,
+    ArrowDownLeft, ArrowDownRight, ArrowLeft, ArrowRight, Bell, BookOpen, CalendarDays, Check, ClipboardCheck,
     ChevronDown, ChevronRight, Clock3, ClipboardList, Download,
     LayoutDashboard, LogOut, Menu, Monitor, Moon,
     PanelLeftClose, PanelLeftOpen, Plus, Search, Settings2, ShieldCheck, Sun, Users, Wallet, X,
@@ -423,6 +423,18 @@ function App() {
 
     const openDialog = (type, record = null, initialValues = {}) => setDialog({ type, record, initialValues });
 
+    const openAssignmentDialog = async () => {
+        try {
+            const [subjects, classes, teachers] = await Promise.all([
+                apiRequest('/resources/subjects'), apiRequest('/classes'), apiRequest('/members?role=teacher'),
+            ]);
+            setPageData((data) => ({ ...data, subjects: subjects.items, classes: classes.classes, teachers: teachers.members }));
+            openDialog('assignments');
+        } catch (error) {
+            setNotice(error.message || 'Data untuk tugas belum dapat dimuat.');
+        }
+    };
+
     const openClassStats = async (record) => {
         const requestId = ++classStatsRequestRef.current;
         setClassStatsDialog({ record, stats: null, loading: true, error: '' });
@@ -613,7 +625,7 @@ function App() {
                     {pageError && <div className="error-banner" role="alert"><span>{pageError}</span><button className="text-button" onClick={loadCurrentPage}>Coba lagi</button></div>}
 
                     <div className="workspace-view">
-                        {activePage === 'dashboard' && <DashboardView data={dashboard} calendarEvents={pageData.calendarEvents || []} focusedEventId={focusedEventId} loading={loading} onNavigate={navigateTo} onAdd={openDialog} onFocusEvent={(event) => { setFocusedEventId(event.id); document.getElementById('dashboard-calendar-title')?.scrollIntoView({ behavior: 'smooth', block: 'start' }); }} />}
+                        {activePage === 'dashboard' && <DashboardView data={dashboard} calendarEvents={pageData.calendarEvents || []} focusedEventId={focusedEventId} loading={loading} onNavigate={navigateTo} onAdd={openDialog} onAddAssignment={openAssignmentDialog} onFocusEvent={(event) => { setFocusedEventId(event.id); document.getElementById('dashboard-calendar-title')?.scrollIntoView({ behavior: 'smooth', block: 'start' }); }} />}
                         {activePage === 'members' && <MembersView rows={pageData.members || []} classes={pageData.classes || []} loading={loading} query={searchQuery} setQuery={setSearchQuery} onEdit={(record) => openDialog('member', record)} onToggleStatus={toggleMemberStatus} onCreateAccess={createMemberAccess} />}
                         {activePage === 'classes' && <ClassManagementView rows={pageData.classes || []} students={pageData.students || []} loading={loading} onEdit={(record) => openDialog('class', record)} onManageStudents={() => { setSearchQuery(''); navigateTo('members'); }} onViewStats={openClassStats} />}
                         {activePage === 'attendance' && <AttendanceView rows={pageData.attendance || []} students={pageData.students || []} classes={pageData.classes || []} loading={loading} onRecord={() => openDialog('attendance')} onEdit={(record) => openDialog('attendance', record)} />}
@@ -730,13 +742,15 @@ function ClassifyMark() {
     return <img className="classify-mark" src="/classify-mark.svg" alt="" aria-hidden="true" />;
 }
 
-function DashboardView({ data, calendarEvents, focusedEventId, loading, onNavigate, onAdd, onFocusEvent }) {
+function DashboardView({ data, calendarEvents, focusedEventId, loading, onNavigate, onAdd, onAddAssignment, onFocusEvent }) {
     const totals = data?.totals || {};
     const attendance = data?.attendance || {};
     const history = attendance.history || [];
     const [attendanceRange, setAttendanceRange] = useState(7);
     const payments = data?.payments || [];
     const events = data?.upcomingEvents || [];
+    const assignments = data?.ongoingAssignments || [];
+    const assignmentCount = data?.ongoingAssignmentCount ?? assignments.length;
     const finance = data?.finance || {};
     const studentCount = totals.students || 0;
     const attendanceRate = studentCount ? Math.round((attendance.todayPresent / studentCount) * 100) : 0;
@@ -777,7 +791,9 @@ function DashboardView({ data, calendarEvents, focusedEventId, loading, onNaviga
                 <div className="chart-summary"><div><strong>{loading ? '—' : `${averageRangeRate}%`}</strong><span>rata-rata hari tercatat</span></div><span className="trend-pill"><ArrowUpRightIcon />Hari ini</span></div>
                 {loading ? <div className="chart-empty"><LoadingStatus>Memuat catatan kehadiran…</LoadingStatus></div> : <div className={`attendance-chart${recordedChartHistory.length ? '' : ' is-empty'}`}><Suspense fallback={<div className="chart-empty"><LoadingStatus>Menyiapkan grafik…</LoadingStatus></div>}><AttendanceChart history={chartHistory} /></Suspense>{!recordedChartHistory.length && <span className="attendance-chart-empty">Belum ada data kehadiran pada rentang ini.</span>}</div>}
             </section>
+          </div>
 
+          <div className="dashboard-followups">
             <section className="panel agenda-panel">
                 <div className="panel-heading"><div><h2>Agenda terdekat</h2><p>Hal yang perlu disiapkan.</p></div><button className="panel-more" aria-label="Tambah agenda" onClick={() => onAdd('event')}><Plus size={18} /></button></div>
                 {events.length ? <div className="agenda-list">{events.slice(0, 4).map((event, index) => <button type="button" className="agenda-item" key={event.id} onClick={() => onFocusEvent(event)} aria-label={`Buka agenda ${event.title}`}>
@@ -788,6 +804,18 @@ function DashboardView({ data, calendarEvents, focusedEventId, loading, onNaviga
                 <button className="view-all-link" onClick={() => onNavigate('events')}>Lihat semua agenda <ArrowRight size={15} /></button>
             </section>
 
+            <section className="panel assignments-panel">
+                <div className="panel-heading"><div><h2>Tugas berjalan</h2><p>{loading ? 'Memuat tenggat yang masih aktif.' : `${assignmentCount} tugas atau ujian masih aktif.`}</p></div><button className="panel-more" aria-label="Tambah tugas atau ujian" onClick={onAddAssignment}><Plus size={18} /></button></div>
+                {assignments.length ? <div className="assignment-list">{assignments.slice(0, 4).map((assignment) => {
+                    const dueDate = getEventDate(assignment.dueAt);
+                    return <article className="assignment-item" key={assignment.id}>
+                        <span className={`assignment-icon${assignment.type === 'ujian' ? ' is-exam' : ''}`}><ClipboardCheck size={16} /></span>
+                        <div className="assignment-detail"><strong>{assignment.title}</strong><span>{assignment.subjectName || 'Mata pelajaran'} · {assignment.className || 'Kelas'}</span></div>
+                        <time className="assignment-due" dateTime={dueDate.toISOString()}><strong>{formatDate(dueDate, { day: 'numeric', month: 'short' })}</strong><span>{assignment.type === 'ujian' ? 'Ujian' : 'Tugas'}</span></time>
+                    </article>;
+                })}</div> : loading ? <div className="empty-state is-loading"><LoadingStatus>Memuat tugas…</LoadingStatus></div> : <EmptyState message="Belum ada tugas yang tenggatnya masih aktif." />}
+                <button className="view-all-link" onClick={() => onNavigate('events')}>Buka akademik <ArrowRight size={15} /></button>
+            </section>
           </div>
         </div>
 

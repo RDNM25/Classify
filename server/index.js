@@ -340,13 +340,11 @@ app.get('/api/dashboard', async (req, res, next) => {
     const monthAmount = payments
       .filter((item) => item.status === 'lunas' && parseDate(item.createdAt) >= currentMonthStart)
       .reduce((sum, item) => sum + (Number(item.amount) || 0), 0);
-    const upcomingEvents = eventsSnap.docs.map(asRecord).filter((event) => parseDate(event.startsAt) >= now);
-    const upcomingAssignments = assignmentsSnap.docs.map(asRecord)
-      .filter((assignment) => parseDate(assignment.dueAt) >= now)
-      .map((assignment) => ({ ...assignment, startsAt: assignment.dueAt, type: assignment.type === 'ujian' ? 'Ujian' : 'Tugas', location: assignment.className || 'Ruang kelas' }));
-    const upcoming = [...upcomingEvents, ...upcomingAssignments]
-      .sort((a, b) => parseDate(a.startsAt).valueOf() - parseDate(b.startsAt).valueOf())
+    const upcomingEvents = eventsSnap.docs.map(asRecord)
+      .filter((event) => parseDate(event.startsAt) >= now)
       .slice(0, 4);
+    const ongoingAssignments = assignmentsSnap.docs.map(asRecord)
+      .filter((assignment) => assignment.status !== 'inactive' && parseDate(assignment.dueAt) >= now);
     res.json({
       totals: { users: activeStudentCount + activeTeacherCount, students: activeStudentCount, teachers: activeTeacherCount, classes: classesSnap.size },
       classes: classesSnap.docs.map(asRecord),
@@ -357,7 +355,9 @@ app.get('/api/dashboard', async (req, res, next) => {
       },
       payments: payments.slice(0, 8),
       finance: { paidAmount, pendingAmount, monthAmount, paidCount: payments.filter((item) => item.status === 'lunas').length, pendingCount: payments.filter((item) => item.status !== 'lunas').length },
-      upcomingEvents: upcoming,
+      upcomingEvents,
+      ongoingAssignments: ongoingAssignments.slice(0, 4),
+      ongoingAssignmentCount: ongoingAssignments.length,
       notificationCount: eventsSnap.docs.filter((event) => event.type === 'Pengumuman' && parseDate(event.startsAt) >= now).length,
     });
   } catch (error) { next(error); }
