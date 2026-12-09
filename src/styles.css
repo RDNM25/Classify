@@ -768,7 +768,8 @@ dialog::backdrop { overflow: hidden; overscroll-behavior: contain; }
 .school-settings-form .weekday-picker label:focus-within { outline: 2px solid var(--focus); outline-offset: 2px; }
 .school-settings-form .weekday-picker input { position: absolute; width: 1px; height: 1px; min-height: 1px; padding: 0; opacity: 0; }
 .weekday-check { display: grid; width: 20px; height: 20px; flex: 0 0 20px; place-items: center; border: 1px solid var(--line); border-radius: 6px; color: transparent; background: var(--surface); }
-.is-selected .weekday-check { border-color: var(--plum-strong); color: white; background: var(--plum-strong); }
+:root:not([data-theme='dark']) .school-settings-form .weekday-picker .is-selected .weekday-check { border-color: #4F3D72; color: #FFFFFF; background: #4F3D72; }
+:root[data-theme='dark'] .school-settings-form .weekday-picker .is-selected .weekday-check { border-color: #EADDFF; color: #30243F; background: #EADDFF; }
 .recess-picker { display: grid; gap: 14px; padding: 17px; border: 1px solid var(--line); border-radius: 14px; background: var(--surface-muted); }
 .recess-heading { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
 .recess-heading h3 { margin: 0; color: var(--text-strong); font-size: 15px; }
