@@ -832,14 +832,14 @@ dialog::backdrop { overflow: hidden; overscroll-behavior: contain; }
 .dashboard-middle .attendance-panel, .dashboard-middle .agenda-panel { min-height: 296px; }
 .dashboard-followups { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; align-items: stretch; }
 .dashboard-followups > .panel { min-height: 270px; padding: 19px 20px 15px; }
-.dashboard-followups .panel-heading h2 { font-size: clamp(.875rem, .8rem + .2vw, 1rem); }
-.dashboard-followups .panel-heading p { font-size: clamp(.6875rem, .64rem + .12vw, .75rem); }
+.dashboard-followups .panel-heading h2 { font-size: clamp(15px, calc(14px + .17vw), 16px); }
+.dashboard-followups .panel-heading p { font-size: clamp(12px, calc(11.5px + .08vw), 12.5px); }
 .dashboard-followups .agenda-item { min-height: 70px; padding-block: 12px; border-radius: 9px; transition: background-color 160ms ease-out; }
 .dashboard-followups .agenda-item:hover { background: color-mix(in srgb, var(--surface-muted) 58%, transparent); }
-.dashboard-followups .agenda-date span { font-size: 9px; }
-.dashboard-followups .agenda-detail > strong { font-size: clamp(.6875rem, .65rem + .12vw, .75rem); }
-.dashboard-followups .agenda-detail > span { font-size: clamp(.625rem, .58rem + .12vw, .6875rem); }
-.dashboard-followups .view-all-link { font-size: 11px; }
+.dashboard-followups .agenda-date span { font-size: 10px; }
+.dashboard-followups .agenda-detail > strong { font-size: clamp(11.5px, calc(11px + .08vw), 12px); }
+.dashboard-followups .agenda-detail > span { font-size: clamp(10px, calc(9.5px + .08vw), 10.5px); }
+.dashboard-followups .view-all-link { font-size: 12px; }
 .dashboard-followups > .panel { transition: border-color 180ms ease-out, background-color 180ms ease-out; }
 @media (hover: hover) {
   .dashboard-followups > .panel:hover,
@@ -856,11 +856,11 @@ dialog::backdrop { overflow: hidden; overscroll-behavior: contain; }
 .assignment-icon { display: grid; place-items: center; flex: 0 0 37px; width: 37px; height: 37px; border-radius: 11px; color: var(--mint-ink); background: var(--mint); }
 .assignment-icon.is-exam { color: var(--plum-strong); background: var(--plum-soft); }
 .assignment-detail { display: grid; flex: 1; min-width: 0; gap: 4px; }
-.assignment-detail > strong { overflow: hidden; color: var(--text-strong); font-size: clamp(.6875rem, .65rem + .12vw, .75rem); font-weight: 740; text-overflow: ellipsis; white-space: nowrap; }
-.assignment-detail > span { overflow: hidden; color: var(--text-muted); font-size: clamp(.625rem, .58rem + .12vw, .6875rem); text-overflow: ellipsis; white-space: nowrap; }
+.assignment-detail > strong { overflow: hidden; color: var(--text-strong); font-size: clamp(11.5px, calc(11px + .08vw), 12px); font-weight: 740; text-overflow: ellipsis; white-space: nowrap; }
+.assignment-detail > span { overflow: hidden; color: var(--text-muted); font-size: clamp(10px, calc(9.5px + .08vw), 10.5px); text-overflow: ellipsis; white-space: nowrap; }
 .assignment-due { display: grid; justify-items: end; gap: 3px; flex: 0 0 auto; color: var(--text-soft); font-size: 9px; font-variant-numeric: tabular-nums; }
-.assignment-due > strong { color: var(--text-strong); font-size: 11px; font-weight: 750; }
-.assignment-due > span { color: var(--text-muted); font-size: 9px; }
+.assignment-due > strong { color: var(--text-strong); font-size: 12px; font-weight: 750; }
+.assignment-due > span { color: var(--text-muted); font-size: 10px; }
 .dashboard-bottom { display: grid; grid-template-columns: minmax(290px, .92fr) minmax(0, 1.75fr); gap: 16px; align-items: stretch; }
 .finance-panel, .recent-payments-panel { min-height: 287px; padding: 18px 19px 15px; }
 .finance-chart-layout { display: grid; grid-template-columns: minmax(132px, 154px) minmax(0, 1fr); align-items: center; gap: 8px; margin-top: 10px; }
