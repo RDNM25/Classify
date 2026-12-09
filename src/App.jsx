@@ -12,7 +12,7 @@ import {
 } from 'lucide-react';
 import { auth, onAuthStateChanged, requestPasswordReset, signInWithEmailAndPassword, signOut, updatePassword } from './lib/supabaseClient';
 import { apiRequest } from './services/api';
-import { BackupPanel, ClassManagementView, ClassStatsDialog, ManagementWorkspace } from './AdminFeatures.jsx';
+import { BackupPanel, ClassManagementView, ClassStatsDialog, ManagementWorkspace, StudentProfileDialog } from './AdminFeatures.jsx';
 import DashboardCalendar from './components/DashboardCalendar.jsx';
 import DateTimePicker from './components/DateTimePicker.jsx';
 import TableSkeleton from './components/TableSkeleton.jsx';
@@ -89,6 +89,7 @@ function App() {
     const [notice, setNotice] = useState('');
     const [dialog, setDialog] = useState(null);
     const [classStatsDialog, setClassStatsDialog] = useState(null);
+    const [studentProfile, setStudentProfile] = useState(null);
     const classStatsRequestRef = useRef(0);
     const [accountSetupLink, setAccountSetupLink] = useState('');
     const [searchQuery, setSearchQuery] = useState('');
@@ -622,8 +623,8 @@ function App() {
 
                     <div className="workspace-view">
                         {activePage === 'dashboard' && <DashboardView data={dashboard} calendarEvents={pageData.calendarEvents || []} focusedEventId={focusedEventId} loading={loading} onNavigate={navigateTo} onAdd={openDialog} onAddAssignment={openAssignmentDialog} onFocusEvent={(event) => { setFocusedEventId(event.id); document.getElementById('dashboard-calendar-title')?.scrollIntoView({ behavior: 'smooth', block: 'start' }); }} />}
-                        {activePage === 'members' && <MembersView rows={pageData.members || []} classes={pageData.classes || []} loading={loading} query={searchQuery} setQuery={setSearchQuery} onEdit={(record) => openDialog('member', record)} onToggleStatus={toggleMemberStatus} onCreateAccess={createMemberAccess} />}
-                        {activePage === 'classes' && <ClassManagementView rows={pageData.classes || []} students={pageData.students || []} loading={loading} onEdit={(record) => openDialog('class', record)} onManageStudents={() => { setSearchQuery(''); navigateTo('members'); }} onViewStats={openClassStats} />}
+                        {activePage === 'members' && <MembersView rows={pageData.members || []} classes={pageData.classes || []} loading={loading} query={searchQuery} setQuery={setSearchQuery} onEdit={(record) => openDialog('member', record)} onToggleStatus={toggleMemberStatus} onCreateAccess={createMemberAccess} onViewProfile={setStudentProfile} />}
+                        {activePage === 'classes' && <ClassManagementView rows={pageData.classes || []} students={pageData.students || []} loading={loading} onEdit={(record) => openDialog('class', record)} onManageStudents={() => { setSearchQuery(''); navigateTo('members'); }} onViewStats={openClassStats} onViewStudent={setStudentProfile} />}
                         {activePage === 'attendance' && <AttendanceView rows={pageData.attendance || []} students={pageData.students || []} classes={pageData.classes || []} loading={loading} onRecord={() => openDialog('attendance')} onEdit={(record) => openDialog('attendance', record)} />}
                         {activePage === 'payments' && <PaymentsView rows={pageData.payments || []} classes={pageData.classes || []} loading={loading} onEdit={(record) => openDialog('payment', record)} />}
                         {activePage === 'events' && <ManagementWorkspace variant="academic" data={pageData} loading={loading} school={school} onAdd={openDialog} onEdit={(type, record) => openDialog(type, record)} onSaveSchool={saveSchoolSettings} />}
@@ -638,6 +639,7 @@ function App() {
 
             {dialog && <RecordDialog type={dialog.type} record={dialog.record} initialValues={dialog.initialValues} students={pageData.students || []} classes={pageData.classes || dashboard?.classes || []} teachers={pageData.teachers || pageData.members?.filter((item) => item.role === 'teacher') || []} subjects={pageData.subjects || []} school={school} onClose={() => setDialog(null)} onSubmit={handleSave} />}
             {classStatsDialog && <ClassStatsDialog key={classStatsDialog.record.id} record={classStatsDialog.record} stats={classStatsDialog.stats} loading={classStatsDialog.loading} error={classStatsDialog.error} onClose={closeClassStats} onRetry={() => openClassStats(classStatsDialog.record)} />}
+            <StudentProfileDialog student={studentProfile} classes={pageData.classes || []} onClose={() => setStudentProfile(null)} />
             {accountSetupLink && <AccountSetupDialog link={accountSetupLink} onClose={() => setAccountSetupLink('')} />}
             {notice && <div className="toast" role="status"><span className="toast-check"><Check size={15} /></span>{notice}<button aria-label="Tutup pesan" onClick={() => setNotice('')}><X size={15} /></button></div>}
         </motion.div>
@@ -846,7 +848,7 @@ function ArrowUpRightIcon() { return <ArrowRight size={13} className="trend-arro
 
 function DataPanel({ children, className = '' }) { return <section className={`panel data-panel ${className}`}>{children}</section>; }
 
-function MembersView({ rows, classes, loading, query, setQuery, onEdit, onToggleStatus, onCreateAccess }) {
+function MembersView({ rows, classes, loading, query, setQuery, onEdit, onToggleStatus, onCreateAccess, onViewProfile }) {
     const [filter, setFilter] = useState('Semua');
     const [classFilter, setClassFilter] = useState('all');
     const [presence, setPresence] = useState({ state: 'loading', userIds: new Set(), onlineCount: 0 });
@@ -897,7 +899,7 @@ function MembersView({ rows, classes, loading, query, setQuery, onEdit, onToggle
             {visibleRows.map((person, index) => {
                 const isOnline = Boolean(person.authUid && presence.userIds.has(person.authUid));
                 const presenceState = presence.state !== 'ready' ? 'unknown' : !person.authUid ? 'unlinked' : isOnline ? 'online' : 'offline';
-                return <tr key={person.id}><td><span className="person-cell"><span className={`avatar person-tone-${index % 5}`}>{initials(person.fullName)}</span><span><strong>{person.fullName}</strong><small>{person.nis ? `NIS ${person.nis}` : person.subject || 'Warga sekolah'}</small></span></span></td><td><span className={`role-pill ${person.role}`}>{person.role === 'student' ? 'Siswa' : 'Guru'}</span></td><td>{person.classId ? classLabel(person.classId, classes) : person.subject || '—'}</td><td>{person.email || '—'}</td><td><div className="member-status-stack"><span className={`status-label ${person.status === 'inactive' ? 'inactive' : ''}`}><i />{person.status === 'inactive' ? 'Nonaktif' : 'Aktif'}</span><span className={`presence-label ${presenceState}`}><i />{presence.state !== 'ready' ? 'Tidak diketahui' : !person.authUid ? 'Belum terhubung' : isOnline ? 'Online' : 'Offline'}</span></div></td><td><div className="member-actions"><button className="row-more" aria-label={`Ubah data ${person.fullName}`} onClick={() => onEdit(person)}><Settings2 size={16} /></button>{!person.authUid && person.email && person.status !== 'inactive' && <button className="member-status-button member-access-button" onClick={() => onCreateAccess(person)}>Buat akses</button>}<button className="member-status-button" onClick={() => onToggleStatus(person)}>{person.status === 'inactive' ? 'Aktifkan' : 'Nonaktifkan'}</button></div></td></tr>;
+                return <tr key={person.id}><td><span className="person-cell"><span className={`avatar person-tone-${index % 5}`}>{initials(person.fullName)}</span><span>{person.role === 'student' ? <button type="button" className="person-profile-trigger" aria-label={`Lihat profil ${person.fullName}`} onClick={() => onViewProfile(person)}>{person.fullName}</button> : <strong>{person.fullName}</strong>}<small>{person.nis ? `NIS ${person.nis}` : person.subject || 'Warga sekolah'}</small></span></span></td><td><span className={`role-pill ${person.role}`}>{person.role === 'student' ? 'Siswa' : 'Guru'}</span></td><td>{person.classId ? classLabel(person.classId, classes) : person.subject || '—'}</td><td>{person.email || '—'}</td><td><div className="member-status-stack"><span className={`status-label ${person.status === 'inactive' ? 'inactive' : ''}`}><i />{person.status === 'inactive' ? 'Nonaktif' : 'Aktif'}</span><span className={`presence-label ${presenceState}`}><i />{presence.state !== 'ready' ? 'Tidak diketahui' : !person.authUid ? 'Belum terhubung' : isOnline ? 'Online' : 'Offline'}</span></div></td><td><div className="member-actions"><button className="row-more" aria-label={`Ubah data ${person.fullName}`} onClick={() => onEdit(person)}><Settings2 size={16} /></button>{!person.authUid && person.email && person.status !== 'inactive' && <button className="member-status-button member-access-button" onClick={() => onCreateAccess(person)}>Buat akses</button>}<button className="member-status-button" onClick={() => onToggleStatus(person)}>{person.status === 'inactive' ? 'Aktifkan' : 'Nonaktifkan'}</button></div></td></tr>;
             })}
             {!visibleRows.length && (loading ? <TableSkeleton columns={6} label="Memuat warga sekolah…" /> : <tr><td colSpan="6"><EmptyState message="Tidak ada warga sekolah yang cocok." /></td></tr>)}
         </tbody></table></div>

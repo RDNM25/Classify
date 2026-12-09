@@ -55,7 +55,7 @@ const resourceConfig = {
     },
 };
 
-export function ClassManagementView({ rows, students, loading, onEdit, onManageStudents, onViewStats }) {
+export function ClassManagementView({ rows, students, loading, onEdit, onManageStudents, onViewStats, onViewStudent }) {
     const assignedCount = students.filter((student) => student.status !== 'inactive' && student.classId).length;
     return <div className="classes-view">
         <div className="class-summary-row"><div><span className="class-summary-number">{rows.length}</span><span>kelas terdaftar</span></div><p>{assignedCount} siswa telah ditempatkan dalam kelas.</p></div>
@@ -65,7 +65,7 @@ export function ClassManagementView({ rows, students, loading, onEdit, onManageS
                 <div className="class-card-top"><span className="class-card-icon"><BookOpen size={18} /></span><button type="button" className="class-menu-trigger" aria-label={`Edit kelas ${item.name}`} title="Edit kelas" onClick={() => onEdit(item)}><MoreHorizontal size={20} /></button></div>
                 <span className="class-grade">{item.grade || 'Tingkat belum ditentukan'} · {item.academicYear || '2026/2027'}</span><h2>{item.name}</h2><div className="class-card-divider" />
                 <div className="class-card-info"><span><Users size={15} />{roster.length} siswa aktif</span><span>{item.homeroomTeacher || 'Wali kelas belum ditentukan'}</span></div>
-                <ClassRoster roster={roster} />
+                <ClassRoster roster={roster} onViewStudent={onViewStudent} />
                 <div className="class-card-actions">
                     <button type="button" className="class-assign-link" onClick={onManageStudents}>Kelola penempatan siswa <ArrowRight size={14} /></button>
                     <button type="button" className="class-assign-link class-stats-action" onClick={() => onViewStats(item)}><span><BarChart3 size={15} />Lihat statistik kelas</span><ArrowRight size={14} /></button>
@@ -73,6 +73,40 @@ export function ClassManagementView({ rows, students, loading, onEdit, onManageS
             </article>;
         })}</div> : <div className="empty-panel">{loading ? <LoadingStatus>Memuat kelas…</LoadingStatus> : <span>Belum ada kelas yang ditambahkan.</span>}</div>}
     </div>;
+}
+
+export function StudentProfileDialog({ student, classes, onClose }) {
+    const ref = useRef(null);
+    useEffect(() => {
+        const dialog = ref.current;
+        if (!dialog) return;
+        if (student && !dialog.open) dialog.showModal();
+        else if (!student && dialog.open) dialog.close();
+    }, [student]);
+
+    const className = student?.classId
+        ? classes.find((item) => item.id === student.classId)?.name || 'Kelas tidak ditemukan'
+        : 'Belum ditempatkan';
+
+    return <dialog className="dialog student-profile-dialog" ref={ref} aria-labelledby="student-profile-title" onClose={onClose} onClick={(event) => { if (event.target === ref.current) ref.current?.close(); }}>
+        {student && <>
+            <div className="dialog-heading student-profile-heading">
+                <div><span className="dialog-icon"><Users size={19} /></span><h1 id="student-profile-title">{student.fullName}</h1><p>{className} · {student.nis ? `NIS ${student.nis}` : 'NIS belum diisi'}</p></div>
+                <button className="icon-button" type="button" autoFocus aria-label="Tutup profil siswa" onClick={() => ref.current?.close()}><X size={18} /></button>
+            </div>
+            <div className="student-profile-content">
+                <dl className="student-profile-facts">
+                    <div><dt>Email</dt><dd>{student.email || '—'}</dd></div>
+                    <div><dt>Nomor telepon</dt><dd>{student.phone || '—'}</dd></div>
+                </dl>
+                <section className="student-profile-note" aria-labelledby="student-homeroom-note-title">
+                    <h2 id="student-homeroom-note-title"><BookOpen size={16} aria-hidden="true" />Catatan Wali Kelas</h2>
+                    <p>{student.homeroomNote?.trim() || 'Belum ada catatan wali kelas untuk siswa ini.'}</p>
+                </section>
+            </div>
+            <div className="dialog-actions student-profile-actions"><button className="button button-quiet" type="button" onClick={() => ref.current?.close()}>Tutup</button></div>
+        </>}
+    </dialog>;
 }
 
 export function ClassStatsDialog({ record, stats, loading, error, onClose, onRetry }) {
@@ -117,10 +151,10 @@ function ClassStatCard({ icon: Icon, title, value, detail }) {
     </section>;
 }
 
-function ClassRoster({ roster }) {
+function ClassRoster({ roster, onViewStudent }) {
     const [expanded, setExpanded] = useState(false);
     const visibleRoster = expanded ? roster : roster.slice(0, 5);
-    return <div className="class-roster"><strong>Daftar siswa</strong>{roster.length ? <ul>{visibleRoster.map((student) => <li key={student.id}>{student.fullName}<small>{student.nis || 'NIS belum diisi'}</small></li>)}</ul> : <p>Belum ada siswa pada kelas ini.</p>}{roster.length > 5 && <button className="roster-toggle" type="button" aria-expanded={expanded} onClick={() => setExpanded((current) => !current)}>{expanded ? 'Tampilkan lebih sedikit' : `Lihat semua ${roster.length} siswa`}</button>}</div>;
+    return <div className="class-roster"><strong>Daftar siswa</strong>{roster.length ? <ul>{visibleRoster.map((student) => <li key={student.id}><button type="button" className="student-roster-profile" aria-label={`Lihat profil ${student.fullName}`} onClick={() => onViewStudent(student)}>{student.fullName}</button><small>{student.nis || 'NIS belum diisi'}</small></li>)}</ul> : <p>Belum ada siswa pada kelas ini.</p>}{roster.length > 5 && <button className="roster-toggle" type="button" aria-expanded={expanded} onClick={() => setExpanded((current) => !current)}>{expanded ? 'Tampilkan lebih sedikit' : `Lihat semua ${roster.length} siswa`}</button>}</div>;
 }
 
 export function ManagementWorkspace({ variant, data, loading, onAdd, onEdit, school, onSaveSchool, onRefreshViolations }) {

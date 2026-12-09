@@ -532,6 +532,8 @@ dialog::backdrop { overflow: hidden; overscroll-behavior: contain; }
 
 .dialog { width: min(100% - 32px, 440px); max-height: min(90vh, 800px); padding: 0; overflow: auto; border: 1px solid var(--line); border-radius: 16px; color: var(--text); background: var(--surface); box-shadow: var(--shadow-soft); }
 .dialog::backdrop { background: rgb(28 23 34 / 43%); backdrop-filter: blur(2px); }
+dialog:modal { overscroll-behavior: contain; }
+dialog::backdrop { overflow: hidden; overscroll-behavior: contain; }
 .dialog-heading { display: flex; align-items: flex-start; justify-content: space-between; gap: 15px; padding: 21px 21px 15px; border-bottom: 1px solid var(--line-soft); }
 .dialog-icon { display: grid; place-items: center; width: 33px; height: 33px; margin-bottom: 10px; border-radius: 10px; color: var(--plum-strong); background: var(--plum-soft); }
 .dialog-heading h2 { margin: 0; color: var(--text-strong); font-size: 15px; font-weight: 800; letter-spacing: -.03em; }
@@ -545,6 +547,24 @@ dialog::backdrop { overflow: hidden; overscroll-behavior: contain; }
 .form-split { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 .form-hint { margin: 1px 0 0; color: var(--text-muted); font-size: 9px; }
 .dialog-actions { display: flex; justify-content: flex-end; gap: 8px; padding-top: 11px; margin-top: 3px; border-top: 1px solid var(--line-soft); }
+.person-profile-trigger { padding: 0; border: 0; color: var(--plum-strong); background: transparent; font: inherit; font-weight: 740; text-align: left; cursor: pointer; }
+.person-profile-trigger:hover, .student-roster-profile:hover { color: var(--plum-strong); text-decoration: underline; text-underline-offset: 3px; }
+.person-profile-trigger:focus-visible, .student-roster-profile:focus-visible { border-radius: 3px; outline: 2px solid var(--focus); outline-offset: 3px; }
+.student-profile-dialog { width: min(calc(100vw - 32px), 560px); max-height: min(88dvh, 720px); overscroll-behavior: contain; }
+.student-profile-heading h1 { margin: 0; color: var(--text-strong); font-size: 18px; font-weight: 800; letter-spacing: -.03em; }
+.student-profile-heading p { margin: 5px 0 0; color: var(--text-muted); font-size: 11px; }
+.student-profile-content { display: grid; gap: 16px; padding: 20px 21px; }
+.student-profile-facts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin: 0; }
+.student-profile-facts > div { min-width: 0; padding: 12px; border: 1px solid var(--line-soft); border-radius: 12px; background: var(--surface-muted); }
+.student-profile-facts dt { color: var(--text-muted); font-size: 10px; }
+.student-profile-facts dd { margin: 5px 0 0; overflow-wrap: anywhere; color: var(--text-strong); font-size: 13px; font-weight: 650; }
+.student-profile-note { padding: 15px; border: 1px solid color-mix(in srgb, var(--plum-soft) 58%, var(--line)); border-radius: 14px; background: color-mix(in srgb, var(--plum-soft) 18%, var(--surface)); }
+.student-profile-note h2 { display: flex; align-items: center; gap: 8px; margin: 0; color: var(--text-strong); font-size: 13px; font-weight: 760; }
+.student-profile-note h2 svg { flex: 0 0 auto; color: var(--plum-strong); }
+.student-profile-note p { margin: 10px 0 0; color: var(--text); font-size: 13px; line-height: 1.6; white-space: pre-wrap; overflow-wrap: anywhere; }
+.student-profile-actions { padding: 12px 21px 18px; margin: 0; }
+.student-roster-profile { padding: 0; border: 0; color: inherit; background: transparent; font: inherit; text-align: left; cursor: pointer; }
+.student-profile-dialog:modal { margin: auto; }
 .class-card-top > .class-menu-trigger { display: grid; place-items: center; flex: 0 0 36px; width: 36px; height: 36px; padding: 0; border: 1px solid transparent; border-radius: 50%; color: var(--text-muted); background: transparent; }
 .class-card-top > .class-menu-trigger:hover, .class-card-top > .class-menu-trigger:focus-visible { border-color: var(--line); color: var(--text-strong); background: var(--surface-muted); }
 .class-card-top > .class-menu-trigger:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
@@ -834,6 +854,10 @@ dialog::backdrop { overflow: hidden; overscroll-behavior: contain; }
 }
 
 @media (max-width: 540px) {
+  .student-profile-facts { grid-template-columns: minmax(0, 1fr); }
+  .student-profile-content { padding: 16px; }
+  .student-profile-heading { padding: 17px 16px 13px; }
+  .student-profile-actions { padding: 12px 16px 16px; }
   .module-tabs .uilora-segmented__item { min-height: 38px; padding-inline: 10px; font-size: 11px; }
   .resource-panel .section-toolbar { flex-direction: column; }
   .resource-panel .section-toolbar .button { min-height: 33px; }
