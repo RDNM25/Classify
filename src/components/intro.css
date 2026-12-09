@@ -305,6 +305,8 @@
     cursor: pointer;
 }
 
+.intro-start > span { display: inline-block; }
+
 .intro-skip,
 .intro-replay {
     position: fixed;

@@ -194,7 +194,7 @@ function Intro({ onDone }) {
                 </div>
                 <p>{FEATURES[active].note}</p>
                 <Preview feature={FEATURES[active]} />
-                <motion.button type="button" className="intro-start" style={{ x: pullX, y: pullY }}
+                <button type="button" className="intro-start"
                     onPointerMove={(event) => {
                         if (reduced || event.pointerType === 'touch') return;
                         const box = event.currentTarget.getBoundingClientRect();
@@ -202,7 +202,11 @@ function Intro({ onDone }) {
                         pullY.set((event.clientY - box.top - box.height / 2) * 0.12);
                     }}
                     onPointerLeave={() => { pullX.set(0); pullY.set(0); }}
-                    whileHover={{ scale: 1.02 }} whileTap={{ scale: 0.96 }} onClick={onDone}>Mulai Sekarang</motion.button>
+                    onClick={(event) => { event.stopPropagation(); onDone(event); }}>
+                    <motion.span style={{ x: pullX, y: pullY }} whileHover={{ scale: 1.02 }} whileTap={{ scale: 0.96 }}>
+                        Mulai Sekarang
+                    </motion.span>
+                </button>
             </motion.section>}
         </motion.div>}
     </motion.div>;
