@@ -725,24 +725,87 @@ app.patch('/api/resources/:resource/:id', async (req, res, next) => {
 app.get('/api/attendance', async (req, res, next) => {
   try {
     const date = cleanString(req.query.date, 10);
-    const [snap, studentsSnap, teachersSnap] = await Promise.all([
+    const [snap, studentsSnap, teachersSnap, teacherAttendanceResult] = await Promise.all([
       schoolRef(req, 'attendance').orderBy('date', 'desc').get(),
       schoolRef(req, 'members').where('role', '==', 'student').get(),
       schoolRef(req, 'members').where('role', '==', 'teacher').get(),
+      supabase.from('classify_teacher_attendance').select('*')
+        .eq('school_id', req.admin.schoolId)
+        .order('attendance_date', { ascending: false }),
     ]);
+    if (teacherAttendanceResult.error) throw teacherAttendanceResult.error;
     const studentNames = new Map(studentsSnap.docs.map((member) => [member.id, member.data().fullName]));
     const teacherNames = new Map(teachersSnap.docs.map((member) => [member.id, member.data().fullName]));
-    const attendance = snap.docs.map(asRecord)
+    const teacherRecords = (teacherAttendanceResult.data || [])
+      .filter((item) => !date || item.attendance_date === date)
+      .map((item) => teacherAttendanceToRecord(item, teacherNames.get(item.teacher_id) || ''));
+    const tableTeacherDays = new Set(teacherRecords.map((item) => `${item.teacherId}:${item.date}`));
+    const legacyAttendance = snap.docs.map(asRecord)
       .filter((item) => !date || item.date === date)
       .map((item) => {
         const memberType = item.memberType === 'teacher' || item.teacherId ? 'teacher' : 'student';
         return memberType === 'teacher'
           ? { ...item, memberType, teacherName: item.teacherName || teacherNames.get(item.teacherId) || '' }
           : { ...item, memberType, studentName: item.studentName || studentNames.get(item.studentId) || '' };
-      });
+      })
+      .filter((item) => item.memberType !== 'teacher' || !tableTeacherDays.has(`${item.teacherId}:${item.date}`));
+    const attendance = [...teacherRecords, ...legacyAttendance]
+      .sort((left, right) => String(right.date || '').localeCompare(String(left.date || '')));
     res.json({ attendance });
   } catch (error) { next(error); }
 });
+
+const teacherAttendanceStatusToDb = {
+  hadir: 'present',
+  izin: 'permission',
+  sakit: 'sick',
+  alpa: 'absent',
+};
+const teacherAttendanceStatusFromDb = {
+  present: 'hadir',
+  late: 'terlambat',
+  permission: 'izin',
+  sick: 'sakit',
+  absent: 'alpa',
+};
+
+function teacherAttendanceToRecord(record, teacherName = '') {
+  return {
+    id: record.id,
+    memberType: 'teacher',
+    teacherId: record.teacher_id,
+    teacherName,
+    date: record.attendance_date,
+    status: teacherAttendanceStatusFromDb[record.status] || record.status,
+    note: record.notes || '',
+    subject: record.subject,
+    session: record.session,
+    updatedAt: record.updated_at,
+    updatedBy: record.updated_by || '',
+  };
+}
+
+async function getAdminMemberId(req) {
+  const { data, error } = await supabase.from('pengguna')
+    .select('id')
+    .eq('school_id', req.admin.schoolId)
+    .eq('auth_uid', req.admin.uid)
+    .maybeSingle();
+  if (error) throw error;
+  return data?.id || null;
+}
+
+function isMissingTeacherAttendanceColumn(error) {
+  const errorText = `${error?.message || ''} ${error?.details || ''}`.toLowerCase();
+  return ['42703', 'PGRST204'].includes(String(error?.code || '').toUpperCase()) && errorText.includes('guru_id');
+}
+
+function respondToAttendanceSchemaError(error, res, next) {
+  if (isMissingTeacherAttendanceColumn(error)) {
+    return res.status(503).json({ error: 'Database belum memiliki kolom guru_id. Jalankan migrasi 20261209152248_teacher_attendance.sql di Supabase, lalu coba lagi.' });
+  }
+  return next(error);
+}
 
 app.post('/api/attendance', async (req, res, next) => {
   const memberType = cleanString(req.body.memberType, 20) || 'student';
@@ -757,35 +820,76 @@ app.post('/api/attendance', async (req, res, next) => {
     const memberSnap = await schoolRef(req, 'members').doc(memberId).get();
     if (!memberSnap.exists || memberSnap.data().role !== memberType) return res.status(404).json({ error: `${memberType === 'teacher' ? 'Guru' : 'Siswa'} tidak ditemukan.` });
     const member = memberSnap.data();
+    if (memberType === 'teacher') {
+      const subject = cleanString(req.body.subject, 120) || cleanString(member.subject, 120) || 'Umum';
+      const session = cleanString(req.body.session, 120) || 'Harian';
+      const updatedBy = await getAdminMemberId(req);
+      const { data, error } = await supabase.from('classify_teacher_attendance').upsert({
+        school_id: req.admin.schoolId,
+        teacher_id: memberId,
+        attendance_date: date,
+        subject,
+        session,
+        status: teacherAttendanceStatusToDb[status],
+        notes: cleanString(req.body.note || req.body.notes, 1000),
+        updated_by: updatedBy,
+      }, { onConflict: 'school_id,teacher_id,attendance_date,subject,session' }).select('*').single();
+      if (error) throw error;
+      const attendance = teacherAttendanceToRecord(data, member.fullName || '');
+      await writeAudit(req, 'upsert', 'teacher_attendance', data.id, { memberId, status, date, subject, session });
+      return res.json({ attendance });
+    }
+
     const record = {
-      memberType,
-      ...(memberType === 'teacher'
-        ? { teacherId: memberId, teacherName: member.fullName }
-        : { studentId: memberId, studentName: member.fullName, classId: member.classId || '' }),
+      studentId: memberId,
+      studentName: member.fullName,
+      classId: member.classId || '',
       date,
       status,
       updatedAt: FieldValue.serverTimestamp(),
       updatedBy: req.admin.uid,
     };
-    const id = memberType === 'teacher' ? `${date}_teacher_${memberId}` : `${date}_${memberId}`;
+    const id = `${date}_${memberId}`;
     await schoolRef(req, 'attendance').doc(id).set(record, { merge: true });
     await writeAudit(req, 'upsert', 'attendance', id, { memberId, memberType, status, date });
-    res.json({ attendance: { id, ...record } });
-  } catch (error) { next(error); }
+    res.json({ attendance: { id, memberType: 'student', ...record } });
+  } catch (error) { respondToAttendanceSchemaError(error, res, next); }
 });
 
 app.patch('/api/attendance/:id', async (req, res, next) => {
   const status = cleanString(req.body.status, 20);
   if (!['hadir', 'izin', 'sakit', 'alpa'].includes(status)) return res.status(400).json({ error: 'Pilih status kehadiran yang valid.' });
   try {
-    const ref = schoolRef(req, 'attendance').doc(cleanString(req.params.id, 120));
+    const id = cleanString(req.params.id, 120);
+    const { data: teacherRecord, error: teacherLookupError } = await supabase.from('classify_teacher_attendance')
+      .select('*')
+      .eq('school_id', req.admin.schoolId)
+      .eq('id', id)
+      .maybeSingle();
+    if (teacherLookupError) throw teacherLookupError;
+    if (teacherRecord) {
+      const updatedBy = await getAdminMemberId(req);
+      const { data, error } = await supabase.from('classify_teacher_attendance')
+        .update({ status: teacherAttendanceStatusToDb[status], updated_by: updatedBy })
+        .eq('school_id', req.admin.schoolId)
+        .eq('id', id)
+        .select('*')
+        .single();
+      if (error) throw error;
+      const memberSnap = await schoolRef(req, 'members').doc(data.teacher_id).get();
+      const attendance = teacherAttendanceToRecord(data, memberSnap.exists ? memberSnap.data().fullName || '' : '');
+      await writeAudit(req, 'update', 'teacher_attendance', id, { status });
+      return res.json({ attendance });
+    }
+
+    const ref = schoolRef(req, 'attendance').doc(id);
     const existing = await ref.get();
     if (!existing.exists) return res.status(404).json({ error: 'Catatan kehadiran tidak ditemukan.' });
     const patch = { status, updatedAt: FieldValue.serverTimestamp(), updatedBy: req.admin.uid };
     await ref.set(patch, { merge: true });
     await writeAudit(req, 'update', 'attendance', ref.id, { status });
     res.json({ attendance: { id: ref.id, ...existing.data(), ...patch } });
-  } catch (error) { next(error); }
+  } catch (error) { respondToAttendanceSchemaError(error, res, next); }
 });
 
 app.get('/api/payments', async (req, res, next) => {
