@@ -18,6 +18,7 @@ import DateTimePicker from './components/DateTimePicker.jsx';
 import TableSkeleton from './components/TableSkeleton.jsx';
 import LoadingStatus from './components/LoadingStatus.jsx';
 import IntroGate from './components/IntroGate.jsx';
+import UiloraSegmented from './components/UiloraSegmented.jsx';
 
 const AttendanceChart = lazy(() => import('./components/AttendanceChart.jsx'));
 const FinanceDonut = lazy(() => import('./components/FinanceDonut.jsx'));
@@ -745,7 +746,7 @@ function DashboardView({ data, calendarEvents, focusedEventId, loading, onNaviga
 
         <div className="dashboard-grid dashboard-middle">
             <section className="panel attendance-panel">
-                <div className="panel-heading"><div><h2>Catatan kehadiran</h2><p>Tren kehadiran siswa selama {attendanceRange} hari terakhir.</p></div><label className="attendance-range"><span className="sr-only">Rentang catatan kehadiran</span><select className="select-pill" name="attendance-range" value={attendanceRange} onChange={(event) => setAttendanceRange(Number(event.target.value))}><option value="7">7 hari</option><option value="30">30 hari</option><option value="90">90 hari</option></select></label></div>
+                <div className="panel-heading"><div><h2>Catatan kehadiran</h2><p>Tren kehadiran siswa selama {attendanceRange} hari terakhir.</p></div><UiloraSegmented className="dashboard-range-control" ariaLabel="Rentang catatan kehadiran" value={attendanceRange} onChange={setAttendanceRange} options={[{ value: 7, label: '7 hari' }, { value: 30, label: '30 hari' }, { value: 90, label: '90 hari' }]} /></div>
                 <div className="chart-summary"><div><strong>{loading ? '—' : `${averageRangeRate}%`}</strong><span>rata-rata hari tercatat</span></div><span className="trend-pill"><ArrowUpRightIcon />Hari ini</span></div>
                 {loading ? <div className="chart-empty"><LoadingStatus>Memuat catatan kehadiran…</LoadingStatus></div> : <div className={`attendance-chart${recordedChartHistory.length ? '' : ' is-empty'}`}><Suspense fallback={<div className="chart-empty"><LoadingStatus>Menyiapkan grafik…</LoadingStatus></div>}><AttendanceChart history={chartHistory} /></Suspense>{!recordedChartHistory.length && <span className="attendance-chart-empty">Belum ada data kehadiran pada rentang ini.</span>}</div>}
             </section>
@@ -804,7 +805,7 @@ function MembersView({ rows, classes, loading, query, setQuery, onEdit, onToggle
             : classRows.filter((row) => row.role === (tab === 'Siswa' ? 'student' : 'teacher') && row.status !== 'inactive').length;
     return <DataPanel>
         <search className="data-toolbar" aria-label="Cari dan filter warga sekolah">
-            <div className="filter-tabs" aria-label="Filter peran">{['Semua', 'Siswa', 'Guru', 'Nonaktif'].map((tab) => <button key={tab} type="button" aria-pressed={filter === tab} className={filter === tab ? 'selected' : ''} onClick={() => setFilter(tab)}>{tab}<small>{countForFilter(tab)}</small></button>)}</div>
+            <UiloraSegmented className="filter-tabs member-filter-tabs" ariaLabel="Filter peran" value={filter} onChange={setFilter} options={['Semua', 'Siswa', 'Guru', 'Nonaktif'].map((tab) => ({ value: tab, label: tab, count: countForFilter(tab) }))} />
             <label className="member-class-filter"><span className="sr-only">Filter berdasarkan kelas</span><select className="filter-button member-class-select" name="classFilter" value={classFilter} onChange={(event) => setClassFilter(event.target.value)}><option value="all">Semua kelas</option>{classes.filter((item) => item.status !== 'inactive').map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}<option value="unassigned">Belum ditempatkan</option></select></label>
             <label className="search-field"><Search size={17} /><span className="sr-only">Cari warga sekolah</span><input type="search" name="q" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Cari nama atau nomor induk" /></label>
             <button type="button" className="icon-button export-button" aria-label="Unduh daftar" onClick={() => downloadCsv(visibleRows, 'warga-sekolah.csv')}><Download size={17} /></button>
@@ -870,11 +871,11 @@ function ReportsView({ members, attendance, payments, grades, events, assignment
 
 function SettingsView({ user, themeMode, onSetThemeMode, onLogout }) {
     const themeOptions = [
-        { id: 'light', label: 'Terang', icon: Sun },
-        { id: 'dark', label: 'Gelap', icon: Moon },
-        { id: 'system', label: 'Ikuti HP', icon: Monitor },
+        { value: 'light', label: 'Terang', leading: <Sun size={15} /> },
+        { value: 'dark', label: 'Gelap', leading: <Moon size={15} /> },
+        { value: 'system', label: 'Ikuti HP', leading: <Monitor size={15} /> },
     ];
-    return <div className="settings-layout"><DataPanel className="settings-panel"><div className="section-toolbar"><div><h2>Preferensi tampilan</h2><p>Sesuaikan ruang kerja agar nyaman digunakan.</p></div></div><div className="setting-row appearance-setting"><span className="setting-icon"><Sun size={18} /></span><span className="setting-copy"><strong>Tema tampilan</strong><small>Pilih tampilan terang, gelap, atau ikuti pengaturan perangkat.</small></span><div className="theme-segment" role="group" aria-label="Tema tampilan">{themeOptions.map(({ id, label, icon: Icon }) => <button key={id} type="button" className={`theme-option ${themeMode === id ? 'selected' : ''}`} aria-pressed={themeMode === id} onClick={() => onSetThemeMode(id)}><Icon size={15} /><span>{label}</span></button>)}</div></div><div className="settings-footnote">Pengguna dan data mengikuti pengaturan sekolah.</div></DataPanel><DataPanel className="account-settings"><span className="avatar avatar-large avatar-user">{initials(user?.displayName || user?.email || 'Admin Demo')}</span><h2>{user?.displayName || 'Admin Demo'}</h2><p>{user?.email || ''}</p><span className="role-pill admin">Administrator sekolah</span><button className="button button-soft logout-button" onClick={onLogout}><LogOut size={16} />Keluar dari akun sekolah</button></DataPanel></div>;
+    return <div className="settings-layout"><DataPanel className="settings-panel"><div className="section-toolbar"><div><h2>Preferensi tampilan</h2><p>Sesuaikan ruang kerja agar nyaman digunakan.</p></div></div><div className="setting-row appearance-setting"><span className="setting-icon"><Sun size={18} /></span><span className="setting-copy"><strong>Tema tampilan</strong><small>Pilih tampilan terang, gelap, atau ikuti pengaturan perangkat.</small></span><UiloraSegmented className="theme-segment" ariaLabel="Tema tampilan" value={themeMode} onChange={onSetThemeMode} options={themeOptions} /></div><div className="settings-footnote">Pengguna dan data mengikuti pengaturan sekolah.</div></DataPanel><DataPanel className="account-settings"><span className="avatar avatar-large avatar-user">{initials(user?.displayName || user?.email || 'Admin Demo')}</span><h2>{user?.displayName || 'Admin Demo'}</h2><p>{user?.email || ''}</p><span className="role-pill admin">Administrator sekolah</span><button className="button button-soft logout-button" onClick={onLogout}><LogOut size={16} />Keluar dari akun sekolah</button></DataPanel></div>;
 
 }
 

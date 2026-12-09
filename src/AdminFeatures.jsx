@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { ArrowRight, BarChart3, BookOpen, CalendarDays, Check, Clock3, Download, FileUp, MoreHorizontal, Plus, Users, Wallet, X } from 'lucide-react';
 import TableSkeleton from './components/TableSkeleton.jsx';
 import LoadingStatus from './components/LoadingStatus.jsx';
+import UiloraSegmented from './components/UiloraSegmented.jsx';
 
 const weekdays = ['Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu', 'Minggu'];
 
@@ -132,9 +133,7 @@ export function ManagementWorkspace({ variant, data, loading, onAdd, onEdit, sch
         : category ? (data.events || []).filter((event) => event.type === category) : data[activeTab] || [];
 
     return <div className="management-workspace">
-        <div className="module-tabs" aria-label={variant === 'academic' ? 'Bagian akademik' : 'Bagian administrasi'}>
-            {tabs.map(([key, label]) => <button key={key} type="button" aria-pressed={activeTab === key} className={activeTab === key ? 'selected' : ''} onClick={() => setActiveTab(key)}>{label}</button>)}
-        </div>
+        <UiloraSegmented className="module-tabs" ariaLabel={variant === 'academic' ? 'Bagian akademik' : 'Bagian administrasi'} value={activeTab} onChange={setActiveTab} options={tabs.map(([key, label]) => ({ value: key, label }))} />
         {activeTab === 'school' ? <SchoolSettingsForm school={school} onSave={onSaveSchool} /> : <ResourceTable
             resource={activeTab === 'extracurricular' || activeTab === 'holidays' || activeTab === 'announcements' ? 'events' : activeTab}
             category={category}
