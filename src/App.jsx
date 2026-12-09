@@ -662,35 +662,41 @@ function LoginScreen({ screen, email, setEmail, password, setPassword, onSubmit,
             : 'Masuk untuk memantau aktivitas sekolah dan menjaga semuanya berjalan baik hari ini.';
 
     return <main className="login-page">
-        <button className="login-theme icon-button" aria-label={darkMode ? 'Aktifkan mode terang' : 'Aktifkan mode gelap'} onClick={onToggleTheme}>{darkMode ? <Sun size={18} /> : <Moon size={18} />}</button>
-        <section className="login-card">
-            <div className="login-brand"><span className="brand-mark"><ClassifyMark /></span><span className="brand-name">Classify<small>PORTAL SEKOLAH</small></span></div>
-            <div className="login-illustration" aria-hidden="true"><div className="orbit orbit-one" /><div className="orbit orbit-two" /><span className="login-book book-back" /><span className="login-book book-mid" /><span className="login-book book-front" /><span className="book-spark spark-a">✦</span><span className="book-spark spark-b">✦</span><span className="book-plant">⌁</span></div>
-            <div className="login-copy"><h1>{screen === 'login' ? <>Ruang sekolahmu,<br /><em>lebih tertata.</em></> : title}</h1><p>{description}</p></div>
-            <form className="login-form" onSubmit={submitAuthForm}>
-                {screen !== 'recovery' && <>
-                    <label htmlFor="login-email">Email admin</label>
-                    <input id="login-email" autoComplete="email" autoCapitalize="none" spellCheck={false} type="email" value={email} onChange={(event) => setEmail(event.target.value)} placeholder="admin@sekolah.sch.id" required />
-                </>}
-                {screen === 'login' && <>
-                    <label htmlFor="login-password">Kata sandi</label>
-                    <input id="login-password" autoComplete="current-password" type="password" value={password} onChange={(event) => setPassword(event.target.value)} required />
-                    <button className="login-text-button" type="button" onClick={() => onScreenChange('forgot')}>Lupa kata sandi?</button>
-                </>}
-                {screen === 'recovery' && <>
-                    <label htmlFor="new-password">Kata sandi baru</label>
-                    <input id="new-password" autoComplete="new-password" type="password" value={newPassword} onChange={(event) => setNewPassword(event.target.value)} minLength={8} required />
-                    <label htmlFor="confirm-password">Ulangi kata sandi baru</label>
-                    <input id="confirm-password" autoComplete="new-password" type="password" value={confirmPassword} onChange={(event) => setConfirmPassword(event.target.value)} minLength={8} required />
-                </>}
-                {(error || passwordError) && <p className="form-error" role="alert">{passwordError || error}</p>}
-                {notice && <p className="form-success" role="status">{notice}</p>}
-                <button className="button button-primary login-submit" type="submit" disabled={busy}>{busy ? 'Menghubungkan…' : screen === 'recovery' ? 'Simpan kata sandi' : screen === 'forgot' ? 'Kirim tautan pemulihan' : 'Masuk ke portal'}<ArrowRight size={17} /></button>
-            </form>
-            {screen !== 'login' && <button className="login-text-button login-back-button" type="button" onClick={() => onScreenChange('login')}>Kembali ke masuk</button>}
-            {screen === 'login' && <div className="login-demo-note"><ShieldCheck size={16} /><span><strong>Akun demo tersedia</strong><small>Gunakan email demo yang dibagikan untuk mengakses data sekolah.</small></span></div>}
-            <p className="login-legal">Dengan masuk, kamu menyetujui ketentuan penggunaan Classify.</p>
-        </section>
+        <div className="login-layout">
+            <aside className="login-visual">
+                <img className="login-photo" src="/classify-login-photo.png" alt="Tumpukan buku dan catatan dengan perlengkapan belajar berwarna pastel." width="736" height="920" fetchPriority="high" />
+                <div className="login-visual-content">
+                    <div className="login-brand"><span className="brand-mark"><ClassifyMark /></span><span className="brand-name">Classify<small>PORTAL SEKOLAH</small></span></div>
+                    <div className="login-copy"><h1 id="login-heading">{screen === 'login' ? <>Ruang sekolahmu,<br /><em>lebih tertata.</em></> : title}</h1><p>{description}</p></div>
+                </div>
+            </aside>
+            <section className="login-card" aria-label="Formulir autentikasi Classify">
+                <button className="login-theme icon-button" aria-label={darkMode ? 'Aktifkan mode terang' : 'Aktifkan mode gelap'} onClick={onToggleTheme}>{darkMode ? <Sun size={18} /> : <Moon size={18} />}</button>
+                <form className="login-form" onSubmit={submitAuthForm} aria-labelledby="login-heading">
+                    {screen !== 'recovery' && <>
+                        <label htmlFor="login-email">Email admin</label>
+                        <input id="login-email" autoComplete="email" autoCapitalize="none" spellCheck={false} type="email" value={email} onChange={(event) => setEmail(event.target.value)} placeholder="admin@sekolah.sch.id" required />
+                    </>}
+                    {screen === 'login' && <>
+                        <label htmlFor="login-password">Kata sandi</label>
+                        <input id="login-password" autoComplete="current-password" type="password" value={password} onChange={(event) => setPassword(event.target.value)} required />
+                        <button className="login-text-button" type="button" onClick={() => onScreenChange('forgot')}>Lupa kata sandi?</button>
+                    </>}
+                    {screen === 'recovery' && <>
+                        <label htmlFor="new-password">Kata sandi baru</label>
+                        <input id="new-password" autoComplete="new-password" type="password" value={newPassword} onChange={(event) => setNewPassword(event.target.value)} minLength={8} required />
+                        <label htmlFor="confirm-password">Ulangi kata sandi baru</label>
+                        <input id="confirm-password" autoComplete="new-password" type="password" value={confirmPassword} onChange={(event) => setConfirmPassword(event.target.value)} minLength={8} required />
+                    </>}
+                    {(error || passwordError) && <p className="form-error" role="alert">{passwordError || error}</p>}
+                    {notice && <p className="form-success" role="status">{notice}</p>}
+                    <button className="button button-primary login-submit" type="submit" disabled={busy}>{busy ? 'Menghubungkan…' : screen === 'recovery' ? 'Simpan kata sandi' : screen === 'forgot' ? 'Kirim tautan pemulihan' : 'Masuk ke portal'}<ArrowRight size={17} /></button>
+                </form>
+                {screen !== 'login' && <button className="login-text-button login-back-button" type="button" onClick={() => onScreenChange('login')}>Kembali ke masuk</button>}
+                {screen === 'login' && <div className="login-demo-note"><ShieldCheck size={16} /><span><strong>Akun demo tersedia</strong><small>Gunakan email demo yang dibagikan untuk mengakses data sekolah.</small></span></div>}
+                <p className="login-legal">Dengan masuk, kamu menyetujui ketentuan penggunaan Classify.</p>
+            </section>
+        </div>
     </main>;
 }
 
