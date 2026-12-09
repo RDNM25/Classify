@@ -535,7 +535,12 @@ function App() {
     };
 
     return (
-        <div className={`app-shell ${sidebarExpanded ? 'sidebar-expanded' : 'sidebar-collapsed'}`}>
+        <motion.div
+            className={`app-shell ${sidebarExpanded ? 'sidebar-expanded' : 'sidebar-collapsed'}`}
+            initial={reduceMotion ? false : { opacity: 0, y: 14 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: reduceMotion ? 0 : 0.48, ease: [0.16, 1, 0.3, 1] }}
+        >
             {mobileNavOpen && isMobileViewport && <button type="button" className="mobile-scrim" aria-label="Tutup menu" onClick={() => setMobileNavOpen(false)} />}
             <aside ref={sidebarRef} id="classify-sidebar" className={`sidebar ${sidebarExpanded ? 'is-expanded' : 'is-collapsed'} ${mobileNavOpen && isMobileViewport ? 'is-open' : ''}`} aria-label="Navigasi utama" role={mobileNavOpen && isMobileViewport ? 'dialog' : undefined} aria-modal={mobileNavOpen && isMobileViewport ? 'true' : undefined} onKeyDown={handleSidebarKeyDown}>
                 <div className="brand-lockup">
@@ -626,7 +631,7 @@ function App() {
             {classStatsDialog && <ClassStatsDialog key={classStatsDialog.record.id} record={classStatsDialog.record} stats={classStatsDialog.stats} loading={classStatsDialog.loading} error={classStatsDialog.error} onClose={closeClassStats} onRetry={() => openClassStats(classStatsDialog.record)} />}
             {accountSetupLink && <AccountSetupDialog link={accountSetupLink} onClose={() => setAccountSetupLink('')} />}
             {notice && <div className="toast" role="status"><span className="toast-check"><Check size={15} /></span>{notice}<button aria-label="Tutup pesan" onClick={() => setNotice('')}><X size={15} /></button></div>}
-        </div>
+        </motion.div>
     );
 }
 
