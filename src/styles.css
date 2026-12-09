@@ -667,6 +667,10 @@ dialog::backdrop { overflow: hidden; overscroll-behavior: contain; }
   .overview-attendance small { font-size: 7px; }
   .panel-heading h2 { font-size: 12px; }
   .panel-heading p { max-width: 230px; font-size: 8px; }
+  .dashboard-followups .panel-heading h2 { font-size: 14px; }
+  .dashboard-followups .panel-heading p { font-size: 11px; }
+  .dashboard-followups .agenda-detail > strong, .dashboard-followups .assignment-detail > strong { font-size: 11px; }
+  .dashboard-followups .agenda-detail > span, .dashboard-followups .assignment-detail > span { font-size: 9px; }
   .attendance-panel, .agenda-panel, .payments-panel, .class-panel, .assignments-panel { padding: 15px 14px 13px; }
   .agenda-list { grid-template-columns: minmax(0, 1fr); }
   .agenda-item:nth-child(odd) { padding-right: 0; }
@@ -828,17 +832,35 @@ dialog::backdrop { overflow: hidden; overscroll-behavior: contain; }
 .dashboard-middle .attendance-panel, .dashboard-middle .agenda-panel { min-height: 296px; }
 .dashboard-followups { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; align-items: stretch; }
 .dashboard-followups > .panel { min-height: 270px; padding: 19px 20px 15px; }
+.dashboard-followups .panel-heading h2 { font-size: clamp(.875rem, .8rem + .2vw, 1rem); }
+.dashboard-followups .panel-heading p { font-size: clamp(.6875rem, .64rem + .12vw, .75rem); }
+.dashboard-followups .agenda-item { min-height: 70px; padding-block: 12px; border-radius: 9px; transition: background-color 160ms ease-out; }
+.dashboard-followups .agenda-item:hover { background: color-mix(in srgb, var(--surface-muted) 58%, transparent); }
+.dashboard-followups .agenda-date span { font-size: 9px; }
+.dashboard-followups .agenda-detail > strong { font-size: clamp(.6875rem, .65rem + .12vw, .75rem); }
+.dashboard-followups .agenda-detail > span { font-size: clamp(.625rem, .58rem + .12vw, .6875rem); }
+.dashboard-followups .view-all-link { font-size: 11px; }
+.dashboard-followups > .panel { transition: border-color 180ms ease-out, background-color 180ms ease-out; }
+@media (hover: hover) {
+  .dashboard-followups > .panel:hover,
+  .dashboard-followups > .panel:focus-within { border-color: color-mix(in srgb, var(--plum) 42%, var(--line)); }
+}
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  .dashboard-followups > .panel { transition: transform 180ms ease-out, border-color 180ms ease-out, background-color 180ms ease-out; }
+  .dashboard-followups > .panel:hover,
+  .dashboard-followups > .panel:focus-within { transform: translateY(-2px); }
+}
 .assignment-list { display: grid; margin-top: 12px; }
 .assignment-item { display: flex; align-items: center; gap: 10px; min-width: 0; padding: 10px 0; border-bottom: 1px solid var(--line-soft); }
 .assignment-item:last-child { border-bottom: 0; }
 .assignment-icon { display: grid; place-items: center; flex: 0 0 37px; width: 37px; height: 37px; border-radius: 11px; color: var(--mint-ink); background: var(--mint); }
 .assignment-icon.is-exam { color: var(--plum-strong); background: var(--plum-soft); }
 .assignment-detail { display: grid; flex: 1; min-width: 0; gap: 4px; }
-.assignment-detail > strong { overflow: hidden; color: var(--text-strong); font-size: 11px; font-weight: 740; text-overflow: ellipsis; white-space: nowrap; }
-.assignment-detail > span { overflow: hidden; color: var(--text-muted); font-size: 9px; text-overflow: ellipsis; white-space: nowrap; }
+.assignment-detail > strong { overflow: hidden; color: var(--text-strong); font-size: clamp(.6875rem, .65rem + .12vw, .75rem); font-weight: 740; text-overflow: ellipsis; white-space: nowrap; }
+.assignment-detail > span { overflow: hidden; color: var(--text-muted); font-size: clamp(.625rem, .58rem + .12vw, .6875rem); text-overflow: ellipsis; white-space: nowrap; }
 .assignment-due { display: grid; justify-items: end; gap: 3px; flex: 0 0 auto; color: var(--text-soft); font-size: 9px; font-variant-numeric: tabular-nums; }
-.assignment-due > strong { color: var(--text-strong); font-size: 10px; font-weight: 750; }
-.assignment-due > span { color: var(--text-muted); font-size: 8px; }
+.assignment-due > strong { color: var(--text-strong); font-size: 11px; font-weight: 750; }
+.assignment-due > span { color: var(--text-muted); font-size: 9px; }
 .dashboard-bottom { display: grid; grid-template-columns: minmax(290px, .92fr) minmax(0, 1.75fr); gap: 16px; align-items: stretch; }
 .finance-panel, .recent-payments-panel { min-height: 287px; padding: 18px 19px 15px; }
 .finance-chart-layout { display: grid; grid-template-columns: minmax(132px, 154px) minmax(0, 1fr); align-items: center; gap: 8px; margin-top: 10px; }
