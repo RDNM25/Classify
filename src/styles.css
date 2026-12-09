@@ -1055,7 +1055,7 @@ h1, h2, h3, .brand-name, .class-card h2 { font-family: var(--font-display); }
 .theme-segment .uilora-segmented__item { min-height: 38px; padding-inline: 12px; gap: 7px; }
 .theme-segment .uilora-segmented__indicator { background: var(--surface); box-shadow: var(--shadow-soft); }
 .theme-segment .uilora-segmented__item:focus-visible { outline-offset: 1px; }
-.uilora-segmented__leading { display: inline-flex; align-items: center; }
+.uilora-segmented__leading { position: relative; z-index: 1; display: inline-flex; flex: 0 0 auto; align-items: center; }
 .settings-footnote { font-size: 12px; }
 .account-settings h2 { font-family: var(--font-display); font-size: 22px; }
 .login-card { padding: 32px; }
