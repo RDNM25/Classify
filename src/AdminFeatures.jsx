@@ -167,22 +167,43 @@ function ResourceTable({ resource, category, rows, loading, onAdd, onEdit }) {
 export function SchoolSettingsForm({ school, onSave }) {
     const [saving, setSaving] = useState(false);
     const [days, setDays] = useState(school?.schoolDays || weekdays.slice(0, 5));
+    const [recesses, setRecesses] = useState(() => school?.recessPeriods || (school?.breakStart && school?.breakEnd ? [{ start: school.breakStart, end: school.breakEnd }] : [{ start: '12:00', end: '12:45' }]));
+    const [recessError, setRecessError] = useState('');
     useEffect(() => setDays(school?.schoolDays || weekdays.slice(0, 5)), [school]);
+    useEffect(() => setRecesses(school?.recessPeriods || (school?.breakStart && school?.breakEnd ? [{ start: school.breakStart, end: school.breakEnd }] : [{ start: '12:00', end: '12:45' }])), [school]);
     const handleSubmit = async (event) => {
         event.preventDefault();
-        setSaving(true);
         const form = new FormData(event.currentTarget);
         const payload = Object.fromEntries(form.entries());
+        const sortedRecesses = [...recesses].sort((a, b) => a.start.localeCompare(b.start));
+        const invalid = sortedRecesses.some((period, index) => !period.start || !period.end || period.start >= period.end || period.start < payload.startTime || period.end > payload.endTime || (index > 0 && period.start < sortedRecesses[index - 1].end));
+        if (invalid || payload.startTime >= payload.endTime) {
+            setRecessError('Periksa jam sekolah dan waktu istirahat. Istirahat harus berada dalam jam sekolah dan tidak saling bertumpuk.');
+            return;
+        }
+        setRecessError('');
+        setSaving(true);
         payload.schoolDays = days;
+        payload.recessPeriods = sortedRecesses;
+        payload.breakStart = sortedRecesses[0]?.start || '';
+        payload.breakEnd = sortedRecesses[0]?.end || '';
         try { await onSave(payload); } finally { setSaving(false); }
     };
     const toggleDay = (day) => setDays((current) => current.includes(day) ? current.filter((item) => item !== day) : [...current, day].sort((a, b) => weekdays.indexOf(a) - weekdays.indexOf(b)));
+    const updateRecess = (index, field, value) => {
+        setRecessError('');
+        setRecesses((current) => current.map((period, position) => position === index ? { ...period, [field]: value } : period));
+    };
 
     return <section className="panel school-settings-panel"><div className="section-toolbar"><div><h2>Profil dan jam sekolah</h2><p>Informasi ini dipakai pada jadwal, kalender, dan ringkasan admin.</p></div><CalendarDays size={19} /></div>
         <form className="school-settings-form" onSubmit={handleSubmit}>
             <div className="form-grid"><label>Nama sekolah<input name="name" defaultValue={school?.name || ''} required /></label><label>Kota<input name="city" defaultValue={school?.city || ''} /></label><label>Tahun ajaran<input name="academicYear" defaultValue={school?.academicYear || '2026/2027'} required placeholder="2026/2027" /></label><label>Semester<select name="semester" defaultValue={school?.semester || 'Ganjil'}><option>Ganjil</option><option>Genap</option></select></label></div>
-            <fieldset className="weekday-picker"><legend>Hari sekolah</legend><div>{weekdays.map((day) => <label key={day}><input type="checkbox" checked={days.includes(day)} onChange={() => toggleDay(day)} />{day}</label>)}</div></fieldset>
-            <div className="form-grid time-grid"><label>Jam masuk<input type="time" name="startTime" defaultValue={school?.startTime || '07:00'} /></label><label>Jam pulang<input type="time" name="endTime" defaultValue={school?.endTime || '15:00'} /></label><label>Istirahat mulai<input type="time" name="breakStart" defaultValue={school?.breakStart || '12:00'} /></label><label>Istirahat selesai<input type="time" name="breakEnd" defaultValue={school?.breakEnd || '12:45'} /></label></div>
+            <fieldset className="weekday-picker"><legend>Hari sekolah</legend><div>{weekdays.map((day) => <label className={days.includes(day) ? 'is-selected' : ''} key={day}><input type="checkbox" checked={days.includes(day)} onChange={() => toggleDay(day)} /><span className="weekday-check" aria-hidden="true"><Check size={13} strokeWidth={3} /></span><span>{day}</span></label>)}</div></fieldset>
+            <div className="form-grid time-grid"><label>Jam masuk<input type="time" name="startTime" defaultValue={school?.startTime || '07:00'} required /></label><label>Jam pulang<input type="time" name="endTime" defaultValue={school?.endTime || '15:00'} required /></label></div>
+            <div className="recess-picker"><div className="recess-heading"><div><h3>Waktu istirahat</h3><p>Tambahkan jeda sesuai jadwal sekolah.</p></div><button type="button" className="button button-soft recess-add" onClick={() => setRecesses((current) => [...current, { start: '', end: '' }])} disabled={recesses.length >= 6}><Plus size={16} />Tambah istirahat</button></div>
+                {recesses.length ? <div className="recess-list">{recesses.map((period, index) => <div className="recess-row" key={index}><strong>Istirahat {index + 1}</strong><label>Mulai<input type="time" value={period.start} onChange={(event) => updateRecess(index, 'start', event.target.value)} required /></label><label>Selesai<input type="time" value={period.end} onChange={(event) => updateRecess(index, 'end', event.target.value)} required /></label><button type="button" className="recess-remove" onClick={() => { setRecessError(''); setRecesses((current) => current.filter((_, position) => position !== index)); }} aria-label={`Hapus istirahat ${index + 1}`} title="Hapus istirahat"><X size={17} /></button></div>)}</div> : <p className="recess-empty">Belum ada waktu istirahat.</p>}
+                {recessError && <p className="recess-error" role="alert">{recessError}</p>}
+            </div>
             <div className="dialog-actions"><button className="button button-primary" disabled={saving}>{saving ? 'Menyimpan…' : 'Simpan pengaturan'}<ArrowRight size={15} /></button></div>
         </form>
     </section>;

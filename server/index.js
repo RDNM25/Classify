@@ -275,6 +275,22 @@ function normalizeSchoolSettings(body) {
       patch[field] = cleanString(body[field], 5);
     }
   }
+  if (Object.hasOwn(body, 'recessPeriods')) {
+    if (!Array.isArray(body.recessPeriods) || body.recessPeriods.length > 6) throw badRequest('Maksimal enam waktu istirahat dapat disimpan.');
+    const startTime = patch.startTime || body.startTime;
+    const endTime = patch.endTime || body.endTime;
+    if (startTime && endTime && startTime >= endTime) throw badRequest('Jam pulang harus setelah jam masuk.');
+    patch.recessPeriods = body.recessPeriods.map((period) => {
+      if (!period || typeof period !== 'object' || Array.isArray(period) || !validTime(period.start) || !validTime(period.end) || period.start >= period.end) {
+        throw badRequest('Periksa waktu mulai dan selesai setiap istirahat.');
+      }
+      if ((startTime && period.start < startTime) || (endTime && period.end > endTime)) throw badRequest('Istirahat harus berada dalam jam sekolah.');
+      return { start: period.start, end: period.end };
+    }).sort((a, b) => a.start.localeCompare(b.start));
+    if (patch.recessPeriods.some((period, index) => index > 0 && period.start < patch.recessPeriods[index - 1].end)) throw badRequest('Waktu istirahat tidak boleh saling bertumpuk.');
+    patch.breakStart = patch.recessPeriods[0]?.start || '';
+    patch.breakEnd = patch.recessPeriods[0]?.end || '';
+  }
   if (!Object.keys(patch).length) throw badRequest('Tidak ada pengaturan yang diubah.');
   return patch;
 }
@@ -853,7 +869,7 @@ app.post('/api/backup/restore', async (req, res, next) => {
       }
     }
     if (documents.length > 2500) throw badRequest('File backup melebihi batas 2.500 catatan.');
-    const schoolFields = ['name', 'city', 'academicYear', 'semester', 'schoolDays', 'startTime', 'endTime', 'breakStart', 'breakEnd'];
+    const schoolFields = ['name', 'city', 'academicYear', 'semester', 'schoolDays', 'startTime', 'endTime', 'breakStart', 'breakEnd', 'recessPeriods'];
     const rawSchoolPatch = Object.fromEntries(schoolFields.filter((field) => Object.hasOwn(backup.school || {}, field)).map((field) => [field, backup.school[field]]));
     const schoolPatch = Object.keys(rawSchoolPatch).length ? normalizeSchoolSettings(rawSchoolPatch) : {};
     for (let offset = 0; offset < documents.length; offset += 400) {
