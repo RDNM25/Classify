@@ -1,6 +1,5 @@
-import { useEffect, useRef, useState } from 'react';
+import { cloneElement, isValidElement, useEffect, useRef, useState } from 'react';
 import { AnimatePresence, MotionConfig, motion, useMotionValue, useReducedMotion, useSpring, useTransform } from 'motion/react';
-import { ArrowLeft } from 'lucide-react';
 import './intro.css';
 
 const KEY = 'classify-intro-seen';
@@ -180,6 +179,8 @@ export default function IntroGate({ active, children }) {
         setOpen(false);
     });
     const show = active && open;
+    const replayIntro = active && !open && !modalOpen ? () => setOpen(true) : null;
+    const appContent = isValidElement(children) ? cloneElement(children, { onReplayIntro: replayIntro }) : children;
 
     useEffect(() => {
         if (show) {
@@ -196,11 +197,10 @@ export default function IntroGate({ active, children }) {
     };
 
     return <MotionConfig reducedMotion="user">
-        <motion.div ref={appRef} inert={show || modalOpen} initial={false} animate={{ scale: show ? 0.92 : 1 }} transition={curtain}>{children}</motion.div>
+        <motion.div ref={appRef} inert={show || modalOpen} initial={false} animate={{ scale: show ? 0.92 : 1 }} transition={curtain}>{appContent}</motion.div>
         <AnimatePresence onExitComplete={handleExitComplete}>
             {show && <motion.div key="curtain" className="intro-curtain" exit={{ y: '-102%', transition: { ...curtain, delay: 0.1 } }} />}
             {show && <Intro key="intro" onDone={done} />}
         </AnimatePresence>
-        {active && !open && !modalOpen && <button type="button" className="intro-replay" onClick={() => setOpen(true)}><ArrowLeft size={16} aria-hidden="true" /><span>Putar intro lagi</span></button>}
     </MotionConfig>;
 }

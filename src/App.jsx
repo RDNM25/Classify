@@ -5,7 +5,7 @@ import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import Lenis from 'lenis';
 import { motion, useReducedMotion } from 'motion/react';
 import {
-    ArrowDownLeft, ArrowDownRight, ArrowRight, Bell, BookOpen, CalendarDays, Check,
+    ArrowDownLeft, ArrowDownRight, ArrowLeft, ArrowRight, Bell, BookOpen, CalendarDays, Check,
     ChevronDown, ChevronRight, Clock3, ClipboardList, Download,
     LayoutDashboard, LogOut, Menu, Monitor, Moon,
     PanelLeftClose, PanelLeftOpen, Plus, Search, Settings2, ShieldCheck, Sun, Users, Wallet, X,
@@ -629,7 +629,7 @@ function App() {
     );
 }
 
-function LoginScreen({ screen, email, setEmail, password, setPassword, onSubmit, onScreenChange, error, notice, busy, darkMode, onToggleTheme }) {
+function LoginScreen({ screen, email, setEmail, password, setPassword, onSubmit, onScreenChange, onReplayIntro, error, notice, busy, darkMode, onToggleTheme }) {
     const [newPassword, setNewPassword] = useState('');
     const [confirmPassword, setConfirmPassword] = useState('');
     const [passwordError, setPasswordError] = useState('');
@@ -669,6 +669,7 @@ function LoginScreen({ screen, email, setEmail, password, setPassword, onSubmit,
                     <div className="login-brand"><span className="brand-mark"><ClassifyMark /></span><span className="brand-name">Classify<small>PORTAL SEKOLAH</small></span></div>
                     <div className="login-copy"><h1 id="login-heading">{screen === 'login' ? <>Ruang sekolahmu,<br /><em>lebih tertata.</em></> : title}</h1><p>{description}</p></div>
                 </div>
+                {onReplayIntro && <button type="button" className="intro-replay" onClick={onReplayIntro}><ArrowLeft size={16} aria-hidden="true" /><span>Putar intro lagi</span></button>}
             </aside>
             <section className="login-card" aria-label="Formulir autentikasi Classify">
                 <button className="login-theme icon-button" aria-label={darkMode ? 'Aktifkan mode terang' : 'Aktifkan mode gelap'} onClick={onToggleTheme}>{darkMode ? <Sun size={18} /> : <Moon size={18} />}</button>
