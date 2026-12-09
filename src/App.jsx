@@ -694,7 +694,6 @@ function LoginScreen({ screen, email, setEmail, password, setPassword, onSubmit,
                     <button className="button button-primary login-submit" type="submit" disabled={busy}>{busy ? 'Menghubungkan…' : screen === 'recovery' ? 'Simpan kata sandi' : screen === 'forgot' ? 'Kirim tautan pemulihan' : 'Masuk ke portal'}<ArrowRight size={17} /></button>
                 </form>
                 {screen !== 'login' && <button className="login-text-button login-back-button" type="button" onClick={() => onScreenChange('login')}>Kembali ke masuk</button>}
-                {screen === 'login' && <div className="login-demo-note"><ShieldCheck size={16} /><span><strong>Akun demo tersedia</strong><small>Gunakan email demo yang dibagikan untuk mengakses data sekolah.</small></span></div>}
                 <p className="login-legal">Dengan masuk, kamu menyetujui ketentuan penggunaan Classify.</p>
             </section>
         </div>

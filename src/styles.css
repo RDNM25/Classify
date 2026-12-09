@@ -491,7 +491,7 @@ dialog::backdrop { overflow: hidden; overscroll-behavior: contain; }
 .login-visual .intro-replay { position: absolute; z-index: 2; top: auto; left: 16px; bottom: 10px; color: rgb(255 255 255 / 84%); text-shadow: 0 1px 5px rgb(0 0 0 / 40%); }
 .login-visual .intro-replay:hover { color: #fff; }
 .login-visual .login-brand { flex: 0 0 auto; width: max-content; padding: 0; }
-.login-visual .brand-mark { color: white; border: 1px solid rgb(255 255 255 / 27%); background: rgb(255 255 255 / 16%); box-shadow: 0 8px 24px rgb(0 0 0 / 12%); backdrop-filter: blur(12px); }
+.login-visual .brand-mark { color: white; border: 0; background: transparent; box-shadow: none; backdrop-filter: none; }
 .login-visual .brand-name { color: white; text-shadow: 0 1px 14px rgb(0 0 0 / 28%); }
 .login-visual .brand-name small { color: rgb(255 255 255 / 76%); }
 .login-copy { max-width: 570px; padding: 0 0 1px; }
@@ -513,11 +513,6 @@ dialog::backdrop { overflow: hidden; overscroll-behavior: contain; }
 .login-text-button { justify-self: end; min-height: 32px; padding: 2px 0; border: 0; color: var(--plum-strong); background: transparent; font-size: 13px; font-weight: 650; }
 .login-text-button:hover { text-decoration: underline; text-underline-offset: 3px; }
 .login-back-button { display: block; margin: 12px auto 0; }
-.login-demo-note { display: flex; align-items: flex-start; gap: 11px; width: min(100%, 420px); padding: 14px; margin: 24px auto 0; border: 1px solid color-mix(in srgb, var(--mint-strong) 25%, transparent); border-radius: 14px; color: var(--mint-ink); background: color-mix(in srgb, var(--mint) 45%, var(--surface)); }
-.login-demo-note > svg { flex: 0 0 auto; margin-top: 2px; }
-.login-demo-note > span { display: grid; gap: 4px; }
-.login-demo-note strong { font-size: 13px; font-weight: 680; }
-.login-demo-note small { color: var(--text-soft); font-size: 12px; line-height: 1.5; }
 .login-legal { width: min(100%, 420px); margin: 24px auto 0; color: var(--text-muted); text-align: center; font-size: 12px; line-height: 1.5; }
 
 .dialog { width: min(100% - 32px, 440px); max-height: min(90vh, 800px); padding: 0; overflow: auto; border: 1px solid var(--line); border-radius: 16px; color: var(--text); background: var(--surface); box-shadow: var(--shadow-soft); }
@@ -1600,7 +1595,6 @@ select:not([multiple]):not([size]).member-class-select {
   .login-layout .login-copy p { max-width: 480px; font-size: 14px; }
   .login-layout .login-card { min-height: 0; padding: 68px clamp(18px, 5vw, 44px) 28px; }
   .login-theme { top: 14px; right: 14px; }
-  .login-demo-note { margin-top: 20px; }
 }
 
 @media (max-width: 480px) {
@@ -1611,7 +1605,6 @@ select:not([multiple]):not([size]).member-class-select {
   .login-layout .login-copy h1 { margin-bottom: 8px; font-size: clamp(30px, 9vw, 38px); }
   .login-layout .login-copy p { font-size: 13px; }
   .login-layout .login-card { padding: 62px 16px 22px; }
-  .login-demo-note { padding: 12px; }
   .login-legal { margin-top: 18px; }
 }
 
