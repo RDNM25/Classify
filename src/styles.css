@@ -884,6 +884,9 @@ dialog::backdrop { overflow: hidden; overscroll-behavior: contain; }
 .assignment-detail { display: grid; flex: 1; min-width: 0; gap: 4px; }
 .assignment-detail > strong { overflow: hidden; color: var(--text-strong); font-size: clamp(11.5px, calc(11px + .08vw), 12px); font-weight: 740; text-overflow: ellipsis; white-space: nowrap; }
 .assignment-detail > span { overflow: hidden; color: var(--text-muted); font-size: clamp(10px, calc(9.5px + .08vw), 10.5px); text-overflow: ellipsis; white-space: nowrap; }
+.assignment-detail > .assignment-meta { display: flex; align-items: center; gap: 7px; min-width: 0; }
+.assignment-meta > span:first-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.assignment-meta > .assignment-mode-label { flex: 0 0 auto; padding: 2px 6px; border-radius: 5px; color: var(--mint-ink); background: var(--mint); font-size: 9px; font-weight: 720; line-height: 1.35; }
 .assignment-due { display: grid; justify-items: end; gap: 3px; flex: 0 0 auto; color: var(--text-soft); font-size: 9px; font-variant-numeric: tabular-nums; }
 .assignment-due > strong { color: var(--text-strong); font-size: 12px; font-weight: 750; }
 .assignment-due > span { color: var(--text-muted); font-size: 10px; }

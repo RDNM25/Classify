@@ -213,12 +213,14 @@ function normalizeResource(resource, body) {
     return record;
   }
   if (resource === 'assignments') {
+    const workMode = text('workMode', 24).toLocaleLowerCase('id-ID');
     const record = {
       title: text('title', 120), type: text('type', 20).toLocaleLowerCase('id-ID'), subjectId: text('subjectId', 80),
       classId: text('classId', 80), teacherId: text('teacherId', 80), dueAt: parseDate(body.dueAt),
       maxScore: Number(body.maxScore || 100), description: text('description', 1000), semester, academicYear,
+      ...(workMode ? { workMode } : {}),
     };
-    if (!record.title || !['tugas', 'ujian'].includes(record.type) || !record.subjectId || !record.classId || !record.dueAt || !Number.isFinite(record.maxScore) || record.maxScore <= 0) {
+    if (!record.title || !['tugas', 'ujian'].includes(record.type) || !record.subjectId || !record.classId || !record.dueAt || !Number.isFinite(record.maxScore) || record.maxScore <= 0 || (workMode && !['individual', 'group'].includes(workMode))) {
       throw badRequest('Lengkapi nama, jenis, mapel, kelas, batas waktu, dan nilai maksimal.');
     }
     return record;

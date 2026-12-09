@@ -813,7 +813,7 @@ function DashboardView({ data, calendarEvents, focusedEventId, loading, onNaviga
                     const dueDate = getEventDate(assignment.dueAt);
                     return <article className="assignment-item" key={assignment.id}>
                         <span className={`assignment-icon${assignment.type === 'ujian' ? ' is-exam' : ''}`}><ClipboardCheck size={16} /></span>
-                        <div className="assignment-detail"><strong>{assignment.title}</strong><span>{assignment.subjectName || 'Mata pelajaran'} · {assignment.className || 'Kelas'}</span></div>
+                        <div className="assignment-detail"><strong>{assignment.title}</strong><span className="assignment-meta"><span>{assignment.subjectName || 'Mata pelajaran'} · {assignment.className || 'Kelas'}</span>{isGroupAssignment(assignment) && <span className="assignment-mode-label">Kelompok</span>}</span></div>
                         <time className="assignment-due" dateTime={dueDate.toISOString()}><strong>{formatDate(dueDate, { day: 'numeric', month: 'short' })}</strong><span>{assignment.type === 'ujian' ? 'Ujian' : 'Tugas'}</span></time>
                     </article>;
                 })}</div> : loading ? <div className="empty-state is-loading"><LoadingStatus>Memuat tugas…</LoadingStatus></div> : <EmptyState message="Belum ada tugas yang tenggatnya masih aktif." />}
@@ -1045,7 +1045,7 @@ function RecordDialog({ type, record, initialValues = {}, students, classes, tea
             </>}
             {type === 'assignments' && <>
                 <label>Nama tugas atau ujian<input name="title" defaultValue={value('title')} placeholder="Contoh: Ulangan bab aljabar" required autoFocus /></label>
-                <label>Jenis<select name="type" defaultValue={value('type', 'tugas')}><option value="tugas">Tugas</option><option value="ujian">Ujian</option></select></label>
+                <div className="form-split"><label>Jenis<select name="type" defaultValue={value('type', 'tugas')}><option value="tugas">Tugas</option><option value="ujian">Ujian</option></select></label><label>Jenis pengerjaan<select name="workMode" defaultValue={isGroupAssignment(record || initialValues) ? 'group' : 'individual'}><option value="individual">Individu</option><option value="group">Kelompok</option></select></label></div>
                 <label>Mata pelajaran<select name="subjectId" defaultValue={value('subjectId')} required><option value="">Pilih mapel</option>{subjectOptions.map((subject) => <option key={subject.id} value={subject.id}>{subject.name}</option>)}</select></label>
                 <label>Kelas<select name="classId" defaultValue={value('classId')} required><option value="">Pilih kelas</option>{classes.filter((item) => item.status !== 'inactive').map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}</select></label>
                 <label>Guru<select name="teacherId" defaultValue={value('teacherId')}><option value="">Belum ditentukan</option>{activeTeachers.map((teacher) => <option key={teacher.id} value={teacher.id}>{teacher.fullName}</option>)}</select></label>
@@ -1133,6 +1133,11 @@ function classLabel(classId = '', classes = []) {
     return ({ 'class-x-a': 'X-A', 'class-xi-a': 'XI-A', 'class-xi-b': 'XI-B', 'class-xii-a': 'XII-A' })[classId]
         || classes.find((item) => item.id === classId)?.name
         || (classId.startsWith('class-') ? classId.slice(6).toUpperCase() : '—');
+}
+function isGroupAssignment(assignment = {}) {
+    if ([assignment.isGroup, assignment.is_group, assignment.isGroupAssignment, assignment.is_group_assignment, assignment.groupAssignment].some((value) => value === true)) return true;
+    const workModes = [assignment.workMode, assignment.assignmentMode, assignment.submissionMode, assignment.assignmentType, assignment.groupType, assignment.jenisPengerjaan, assignment.jenis_pengerjaan, assignment.mode_pengerjaan];
+    return workModes.some((value) => ['group', 'groups', 'team', 'kelompok', 'berkelompok'].includes(String(value || '').trim().toLocaleLowerCase('id-ID')));
 }
 function attendanceLabel(status) { return ({ hadir: 'Hadir', izin: 'Izin', sakit: 'Sakit', alpa: 'Tanpa keterangan' })[status] || status; }
 function pageToDialog(page) { return ({ members: 'member', classes: 'class', attendance: 'attendance', payments: 'payment', events: 'event' })[page] || 'member'; }
