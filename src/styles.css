@@ -734,6 +734,15 @@ dialog::backdrop { overflow: hidden; overscroll-behavior: contain; }
 .resource-table td:last-child, .resource-table th:last-child { width: 76px; text-align: right; }
 .row-edit-button { min-height: 29px; padding: 0 9px; font-size: 9px; }
 .resource-empty { padding: 21px 14px; color: var(--text-muted); text-align: center; font-size: 10px; }
+.uniform-violations-panel .section-toolbar { align-items: center; }
+.uniform-violations-table-wrap { max-height: min(65vh, 680px); }
+.uniform-violations-table-wrap thead th { position: sticky; top: 0; z-index: 1; background: var(--surface-muted); }
+.uniform-violations-table-wrap th, .uniform-violations-table-wrap td { white-space: nowrap; }
+.uniform-violations-table-wrap .uniform-violation-note { min-width: 200px; max-width: 320px; white-space: normal; overflow-wrap: anywhere; }
+.uniform-violations-panel .is-spinning { animation: classify-spin .8s linear infinite; }
+.uniform-violations-error { margin: 12px 18px 0; color: var(--red); font-size: 12px; }
+.uniform-violations-panel .resource-footer > span:last-child { color: var(--text-muted); }
+@media (prefers-reduced-motion: reduce) { .uniform-violations-panel .is-spinning { animation: none; } }
 .resource-footer { display: flex; align-items: center; justify-content: space-between; min-height: 43px; padding: 0 17px; border-top: 1px solid var(--line); color: var(--text-muted); font-size: 9px; }
 .resource-footer > span:last-child { display: inline-flex; align-items: center; gap: 6px; color: var(--green); }
 .resource-footer svg { color: currentColor; }

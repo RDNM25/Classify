@@ -4,7 +4,7 @@ if (!process.env.VERCEL) {
   dotenv.config();
 }
 import express from 'express';
-import { db, FieldValue } from './supabaseStore.js';
+import { db, FieldValue, supabase } from './supabaseStore.js';
 import { supabaseAuth } from './supabaseAdmin.js';
 import { buildDemoData } from '../scripts/demo-data.js';
 
@@ -623,6 +623,45 @@ app.patch('/api/classes/:id', async (req, res, next) => {
 
 app.get('/api/resources/:resource', async (req, res, next) => {
   try {
+    if (req.params.resource === 'uniform-violations') {
+      const schoolId = req.admin.schoolId;
+      const reports = [];
+      const pageSize = 500;
+      for (let from = 0; ; from += pageSize) {
+        const { data, error } = await supabase.from('classify_uniform_notes')
+          .select('id, student_id, class_id, teacher_id, category, note, recorded_on')
+          .eq('school_id', schoolId)
+          .order('recorded_on', { ascending: false })
+          .order('created_at', { ascending: false })
+          .range(from, from + pageSize - 1);
+        if (error) throw error;
+        reports.push(...(data || []));
+        if (!data || data.length < pageSize) break;
+      }
+
+      if (!reports.length) return res.json({ items: [] });
+
+      const memberIds = [...new Set(reports.flatMap((report) => [report.student_id, report.teacher_id]))];
+      const classIds = [...new Set(reports.map((report) => report.class_id))];
+      const [membersResult, classesResult] = await Promise.all([
+        supabase.from('pengguna').select('id, nama').eq('school_id', schoolId).in('id', memberIds),
+        supabase.from('kelas').select('id, nama_kelas').eq('school_id', schoolId).in('id', classIds),
+      ]);
+      if (membersResult.error) throw membersResult.error;
+      if (classesResult.error) throw classesResult.error;
+      const memberNames = new Map((membersResult.data || []).map((member) => [member.id, member.nama]));
+      const classNames = new Map((classesResult.data || []).map((item) => [item.id, item.nama_kelas]));
+      return res.json({ items: reports.map((report) => ({
+        id: report.id,
+        studentName: memberNames.get(report.student_id) || 'Siswa tidak ditemukan',
+        className: classNames.get(report.class_id) || 'Kelas tidak ditemukan',
+        teacherName: memberNames.get(report.teacher_id) || 'Guru tidak ditemukan',
+        category: report.category,
+        note: report.note || '',
+        recordedOn: report.recorded_on,
+      })) });
+    }
+
     const collection = resourceCollections[req.params.resource];
     if (!collection) return res.status(404).json({ error: 'Jenis data tidak ditemukan.' });
     const snapshot = await schoolRef(req, collection).get();

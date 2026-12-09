@@ -232,8 +232,8 @@ function App() {
                 ]);
                 setPageData((data) => ({ ...data, events: events.events, subjects: subjects.items, schedules: schedules.items, assignments: assignments.items, grades: grades.items, classes: classes.classes, teachers: teachers.members, students: students.members }));
             } else if (activePage === 'admin') {
-                const [uniforms, duties, events, classes] = await Promise.all([apiRequest('/resources/uniforms'), apiRequest('/resources/duties'), apiRequest('/events'), apiRequest('/classes')]);
-                setPageData((data) => ({ ...data, uniforms: uniforms.items, duties: duties.items, events: events.events, classes: classes.classes }));
+                const [uniforms, duties, events, classes, uniformViolations] = await Promise.all([apiRequest('/resources/uniforms'), apiRequest('/resources/duties'), apiRequest('/events'), apiRequest('/classes'), apiRequest('/resources/uniform-violations')]);
+                setPageData((data) => ({ ...data, uniforms: uniforms.items, duties: duties.items, events: events.events, classes: classes.classes, uniformViolations: uniformViolations.items }));
             } else if (activePage === 'reports') {
                 const [summary, members, attendance, payments, grades, events, assignments, auditLogs] = await Promise.all([
                     loadDashboard(), apiRequest('/members'), apiRequest('/attendance'), apiRequest('/payments'),
@@ -631,7 +631,7 @@ function App() {
                         {activePage === 'attendance' && <AttendanceView rows={pageData.attendance || []} students={pageData.students || []} classes={pageData.classes || []} loading={loading} onRecord={() => openDialog('attendance')} onEdit={(record) => openDialog('attendance', record)} />}
                         {activePage === 'payments' && <PaymentsView rows={pageData.payments || []} classes={pageData.classes || []} loading={loading} onEdit={(record) => openDialog('payment', record)} />}
                         {activePage === 'events' && <ManagementWorkspace variant="academic" data={pageData} loading={loading} school={school} onAdd={openDialog} onEdit={(type, record) => openDialog(type, record)} onSaveSchool={saveSchoolSettings} />}
-                        {activePage === 'admin' && <ManagementWorkspace variant="admin" data={pageData} loading={loading} school={school} onAdd={openDialog} onEdit={(type, record) => openDialog(type, record)} onSaveSchool={saveSchoolSettings} />}
+                        {activePage === 'admin' && <ManagementWorkspace variant="admin" data={pageData} loading={loading} school={school} onAdd={openDialog} onEdit={(type, record) => openDialog(type, record)} onSaveSchool={saveSchoolSettings} onRefreshViolations={async () => { const result = await apiRequest('/resources/uniform-violations'); setPageData((data) => ({ ...data, uniformViolations: result.items })); }} />}
                         {activePage === 'reports' && <ReportsView members={pageData.reportMembers || []} attendance={pageData.reportAttendance || []} payments={pageData.reportPayments || []} grades={pageData.reportGrades || []} events={pageData.reportEvents || []} assignments={pageData.reportAssignments || []} auditLogs={pageData.reportAuditLogs || []} summary={pageData.reportSummary} loading={loading} onBackup={downloadBackup} onRestore={restoreBackup} />}
                         {activePage === 'settings' && <SettingsView user={user} themeMode={themeMode} onSetThemeMode={setThemeMode} onLogout={handleLogout} />}
                     </div>

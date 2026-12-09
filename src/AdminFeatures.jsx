@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { ArrowRight, BarChart3, BookOpen, CalendarDays, Check, Clock3, Download, FileUp, MoreHorizontal, Plus, Users, Wallet, X } from 'lucide-react';
+import { ArrowRight, BarChart3, BookOpen, CalendarDays, Check, Clock3, Download, FileUp, MoreHorizontal, Plus, RefreshCw, Users, Wallet, X } from 'lucide-react';
 import TableSkeleton from './components/TableSkeleton.jsx';
 import LoadingStatus from './components/LoadingStatus.jsx';
 import UiloraSegmented from './components/UiloraSegmented.jsx';
@@ -17,6 +17,7 @@ const academicTabs = [
 
 const administrationTabs = [
     ['uniforms', 'Seragam'],
+    ['uniform-violations', 'Pelanggaran seragam'],
     ['duties', 'Jadwal piket'],
     ['extracurricular', 'Ekstrakurikuler'],
     ['holidays', 'Hari libur'],
@@ -122,7 +123,7 @@ function ClassRoster({ roster }) {
     return <div className="class-roster"><strong>Daftar siswa</strong>{roster.length ? <ul>{visibleRoster.map((student) => <li key={student.id}>{student.fullName}<small>{student.nis || 'NIS belum diisi'}</small></li>)}</ul> : <p>Belum ada siswa pada kelas ini.</p>}{roster.length > 5 && <button className="roster-toggle" type="button" aria-expanded={expanded} onClick={() => setExpanded((current) => !current)}>{expanded ? 'Tampilkan lebih sedikit' : `Lihat semua ${roster.length} siswa`}</button>}</div>;
 }
 
-export function ManagementWorkspace({ variant, data, loading, onAdd, onEdit, school, onSaveSchool }) {
+export function ManagementWorkspace({ variant, data, loading, onAdd, onEdit, school, onSaveSchool, onRefreshViolations }) {
     const tabs = variant === 'academic' ? academicTabs : administrationTabs;
     const [activeTab, setActiveTab] = useState(tabs[0][0]);
     useEffect(() => setActiveTab(tabs[0][0]), [variant]);
@@ -134,7 +135,7 @@ export function ManagementWorkspace({ variant, data, loading, onAdd, onEdit, sch
 
     return <div className="management-workspace">
         <UiloraSegmented className="module-tabs" ariaLabel={variant === 'academic' ? 'Bagian akademik' : 'Bagian administrasi'} value={activeTab} onChange={setActiveTab} options={tabs.map(([key, label]) => ({ value: key, label }))} />
-        {activeTab === 'school' ? <SchoolSettingsForm school={school} onSave={onSaveSchool} /> : <ResourceTable
+        {activeTab === 'uniform-violations' ? <UniformViolationTable rows={data.uniformViolations || []} loading={loading} onRefresh={onRefreshViolations} /> : activeTab === 'school' ? <SchoolSettingsForm school={school} onSave={onSaveSchool} /> : <ResourceTable
             resource={activeTab === 'extracurricular' || activeTab === 'holidays' || activeTab === 'announcements' ? 'events' : activeTab}
             category={category}
             rows={rows}
@@ -147,6 +148,40 @@ export function ManagementWorkspace({ variant, data, loading, onAdd, onEdit, sch
             onEdit={onEdit}
         />}
     </div>;
+}
+
+function UniformViolationTable({ rows, loading, onRefresh }) {
+    const [refreshing, setRefreshing] = useState(false);
+    const [refreshError, setRefreshError] = useState('');
+    const refresh = async () => {
+        if (!onRefresh || refreshing) return;
+        setRefreshing(true);
+        setRefreshError('');
+        try { await onRefresh(); } catch (error) { setRefreshError(error.message || 'Laporan belum dapat dimuat.'); }
+        finally { setRefreshing(false); }
+    };
+    const categoryLabels = {
+        'Missing Tie / Belt': 'Dasi / ikat pinggang tidak dipakai',
+        'Incorrect Footwear': 'Sepatu tidak sesuai',
+        'Missing School Badge': 'Lencana sekolah tidak dipakai',
+        'Untucked Shirt': 'Kemeja tidak dimasukkan',
+    };
+
+    return <section className="panel resource-panel uniform-violations-panel">
+        <div className="section-toolbar"><div><h2>Laporan pelanggaran seragam</h2><p>Catatan yang dikirim guru untuk ditinjau sekolah.</p></div><button type="button" className="button button-soft" onClick={refresh} disabled={loading || refreshing} aria-label="Muat ulang laporan pelanggaran seragam"><RefreshCw size={15} className={refreshing ? 'is-spinning' : ''} />{refreshing ? 'Memuat…' : 'Muat ulang'}</button></div>
+        {refreshError && <p className="uniform-violations-error" role="alert">{refreshError}</p>}
+        <div className="table-wrap resource-table-wrap uniform-violations-table-wrap" role="region" aria-label="Daftar laporan pelanggaran seragam" tabIndex={0}>
+            <table className="resource-table" aria-busy={loading || refreshing}>
+                <caption className="sr-only">Laporan pelanggaran seragam</caption>
+                <thead><tr><th scope="col">Tanggal</th><th scope="col">Siswa</th><th scope="col">Kelas</th><th scope="col">Pelanggaran</th><th scope="col">Dicatat oleh</th><th scope="col">Catatan</th></tr></thead>
+                <tbody>
+                    {rows.map((row) => <tr key={row.id}><td>{formatDate(row.recordedOn)}</td><td>{row.studentName}</td><td>{row.className}</td><td>{categoryLabels[row.category] || row.category || '—'}</td><td>{row.teacherName}</td><td className="uniform-violation-note">{row.note || '—'}</td></tr>)}
+                    {!rows.length && (loading || refreshing ? <TableSkeleton columns={6} label="Memuat laporan pelanggaran seragam…" /> : <tr><td colSpan={6}><div className="resource-empty">Belum ada laporan pelanggaran seragam.</div></td></tr>)}
+                </tbody>
+            </table>
+        </div>
+        <div className="resource-footer"><span aria-live="polite">{rows.length} laporan</span><span>Diperbarui saat halaman dibuka atau dimuat ulang</span></div>
+    </section>;
 }
 
 function ResourceTable({ resource, category, rows, loading, onAdd, onEdit }) {
