@@ -254,10 +254,6 @@ button:disabled { cursor: not-allowed; }
 .agenda-detail > strong { overflow: hidden; color: var(--text-strong); font-size: 10px; font-weight: 740; text-overflow: ellipsis; white-space: nowrap; }
 .agenda-detail > span { display: flex; align-items: center; gap: 4px; overflow: hidden; color: var(--text-muted); font-size: 8px; text-overflow: ellipsis; white-space: nowrap; }
 .agenda-open-indicator { flex: 0 0 26px; width: 26px; height: 26px; }
-@media (hover: hover) and (prefers-reduced-motion: no-preference) {
-  .agenda-item .agenda-open-indicator { transition: color 160ms ease-out, transform 160ms ease-out; }
-  .agenda-item:hover .agenda-open-indicator { transform: translateX(2px); }
-}
 .view-all-link { display: inline-flex; align-items: center; gap: 6px; padding: 0; margin-top: 10px; border: 0; color: var(--plum-strong); background: transparent; font-size: 9px; font-weight: 750; }
 .view-all-link:hover { text-decoration: underline; text-underline-offset: 3px; }
 .payment-list { display: grid; margin-top: 11px; }
@@ -839,7 +835,7 @@ dialog::backdrop { overflow: hidden; overscroll-behavior: contain; }
 .dashboard-followups > .panel { min-height: 270px; padding: 19px 20px 15px; }
 .dashboard-followups .panel-heading h2 { font-size: clamp(15px, calc(14px + .17vw), 16px); }
 .dashboard-followups .panel-heading p { font-size: clamp(12px, calc(11.5px + .08vw), 12.5px); }
-.dashboard-followups .agenda-item { min-height: 70px; padding-block: 12px; border-radius: 9px; transition: background-color 160ms ease-out; }
+.dashboard-followups .agenda-item { min-height: 70px; padding: 12px 8px; border-radius: 9px; transition: background-color 160ms ease-out; }
 .dashboard-followups .agenda-item:hover { background: color-mix(in srgb, var(--surface-muted) 58%, transparent); }
 .dashboard-followups .agenda-date span { font-size: 10px; }
 .dashboard-followups .agenda-detail > strong { font-size: clamp(11.5px, calc(11px + .08vw), 12px); }
