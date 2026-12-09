@@ -1308,7 +1308,12 @@ table td strong { color: var(--text-strong); }
 .help-copy > span { color: var(--text-soft); font-size: 11px; }
 .help-card .help-copy .help-cta { display: inline-flex; align-items: center; gap: 6px; margin-top: 6px; color: var(--mint-ink); font-size: 11px; font-weight: 750; }
 .settings-nav-link { margin-top: 2px; }
-.account-row { min-height: 58px; padding: 10px 8px 3px; border-radius: 15px; }
+.account-row { min-height: 58px; padding: 10px 8px 3px; border-radius: 15px; transition: color 180ms ease, background-color 180ms ease, border-color 180ms ease; }
+.account-row:focus-visible { color: var(--text-strong); background: var(--surface-muted); }
+@media (hover: hover) and (pointer: fine) {
+  .account-row:hover { color: var(--text-strong); border-top-color: color-mix(in srgb, var(--plum) 28%, var(--line)); background: var(--surface-muted); }
+  .account-row:hover > svg { color: var(--plum-strong); }
+}
 
 @media (max-width: 1200px) {
   .app-shell { --sidebar-column: 264px; }
@@ -1389,7 +1394,7 @@ table td strong { color: var(--text-strong); }
   .sidebar .help-copy,
   .sidebar .account-row > span:nth-child(2),
   .sidebar .nav-link > span:not(.nav-dot) { transition: none; }
-  .nav-link, .icon-button, .calendar-icon-button, .calendar-today-button, .module-tabs button, .theme-option {
+  .nav-link, .icon-button, .calendar-icon-button, .calendar-today-button, .module-tabs button, .theme-option, .account-row {
     transition-property: color, background-color, border-color;
     transition-duration: 180ms;
     transition-timing-function: ease;
