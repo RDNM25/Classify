@@ -215,8 +215,9 @@ button:disabled { cursor: not-allowed; }
 .attendance-signal span { width: 11px; height: 11px; border: 3px solid var(--green); border-radius: 50%; }
 .overview-attendance strong { color: var(--text-strong); font-size: 13px; font-weight: 780; }
 .overview-attendance small { color: var(--text-muted); font-size: 9px; }
-.overview-attendance button, .agenda-open-indicator { display: grid; place-items: center; width: 26px; height: 26px; margin-left: 2px; border: 1px solid var(--line); border-radius: 50%; color: var(--text-soft); background: var(--surface); }
-.overview-attendance button:hover, .agenda-item:hover .agenda-open-indicator { color: var(--plum-strong); border-color: var(--plum); }
+.overview-attendance button, .agenda-open-indicator { display: grid; place-items: center; width: 26px; height: 26px; margin-left: 2px; border: 1px solid var(--line); border-radius: 50%; color: var(--text-soft); background: var(--surface); transition: color 160ms ease-out, border-color 160ms ease-out; }
+.overview-attendance button:hover { color: var(--plum-strong); border-color: var(--plum); }
+.agenda-item:hover .agenda-open-indicator { color: var(--plum-strong); }
 .dashboard-grid { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(310px, 1fr); gap: 16px; align-items: stretch; }
 .panel { min-width: 0; border: 1px solid var(--line); border-radius: var(--radius-card); background: var(--surface); }
 .attendance-panel { min-height: 314px; padding: 19px 20px 13px; }
@@ -253,6 +254,10 @@ button:disabled { cursor: not-allowed; }
 .agenda-detail > strong { overflow: hidden; color: var(--text-strong); font-size: 10px; font-weight: 740; text-overflow: ellipsis; white-space: nowrap; }
 .agenda-detail > span { display: flex; align-items: center; gap: 4px; overflow: hidden; color: var(--text-muted); font-size: 8px; text-overflow: ellipsis; white-space: nowrap; }
 .agenda-open-indicator { flex: 0 0 26px; width: 26px; height: 26px; }
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  .agenda-item .agenda-open-indicator { transition: color 160ms ease-out, transform 160ms ease-out; }
+  .agenda-item:hover .agenda-open-indicator { transform: translateX(2px); }
+}
 .view-all-link { display: inline-flex; align-items: center; gap: 6px; padding: 0; margin-top: 10px; border: 0; color: var(--plum-strong); background: transparent; font-size: 9px; font-weight: 750; }
 .view-all-link:hover { text-decoration: underline; text-underline-offset: 3px; }
 .payment-list { display: grid; margin-top: 11px; }
