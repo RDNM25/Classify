@@ -298,6 +298,7 @@ button:disabled { cursor: not-allowed; }
 .filter-tabs { border-radius: var(--radius-pill); }
 .member-filter-tabs { flex: 0 0 auto; }
 .dashboard-range-control { flex: 0 0 auto; }
+.dashboard-range-control .uilora-segmented__item { min-height: 34px; padding-inline: 9px; font-size: 11px; }
 .uilora-segmented { display: flex; align-items: center; gap: 3px; width: max-content; max-width: 100%; min-width: 0; padding: 4px; overflow-x: auto; border: 1px solid var(--line-soft); border-radius: var(--radius-pill); background: color-mix(in srgb, var(--surface-muted) 76%, var(--surface)); scrollbar-width: thin; }
 .uilora-segmented__item { position: relative; isolation: isolate; display: inline-flex; align-items: center; justify-content: center; flex: 0 0 auto; gap: 6px; min-height: 36px; padding: 0 13px; border: 0; border-radius: var(--radius-pill); color: var(--text-muted); background: transparent; font: inherit; font-size: 12px; font-weight: 680; line-height: 1; white-space: nowrap; cursor: pointer; transition: color .18s ease; }
 .uilora-segmented__item:hover:not([aria-pressed='true']) { color: var(--text-strong); }
