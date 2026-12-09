@@ -1,0 +1,44 @@
+.intro, .intro-curtain { position: fixed; inset: 0; }
+.intro-curtain { z-index: 999; background: var(--plum-soft); }
+.intro { z-index: 1000; display: grid; place-items: center; overflow: hidden auto; background: var(--page); color: var(--text-strong); }
+.intro-mesh { position: fixed; inset: -25%; pointer-events: none; background: radial-gradient(circle at 28% 32%, color-mix(in srgb, var(--plum-soft) 75%, transparent), transparent 38%), radial-gradient(circle at 72% 68%, var(--mint), transparent 36%); }
+@keyframes intro-breathe { to { transform: translate3d(5%, -4%, 0) scale(1.12); } }
+@media (prefers-reduced-motion: no-preference) { .intro-mesh { animation: intro-breathe 12s ease-in-out infinite alternate; } }
+.intro-layer { position: fixed; inset: 0; pointer-events: none; }
+.intro-layer > i { position: absolute; border: 2px solid color-mix(in srgb, var(--plum) 28%, transparent); }
+.intro-ring { width: 150px; height: 150px; top: 14%; left: 9%; border-radius: 50%; }
+.intro-tile { width: 76px; height: 76px; right: 12%; top: 22%; border-radius: 22px; rotate: 18deg; }
+.intro-dot { width: 34px; height: 34px; left: 20%; bottom: 15%; border-radius: 50%; }
+.intro-question { position: absolute; top: 16%; width: min(90%, 820px); margin: 0; text-align: center; font-size: clamp(30px, 4.4vw, 56px); line-height: 1.15; letter-spacing: -.04em; }
+.intro-word, .intro-mask { display: inline-block; margin: 0 .13em; }
+.intro-mask { overflow: hidden; padding-bottom: .08em; }
+.intro-word > span, .intro-mask > span { display: inline-block; }
+.intro-float { position: absolute; top: 56%; left: calc(50% - 130px); width: 260px; padding: 20px; border: 1px solid var(--line); border-radius: var(--radius-card); background: var(--surface-raised); box-shadow: 0 20px 44px rgb(25 28 30 / 10%); pointer-events: auto; }
+.intro-preview { display: grid; gap: 9px; margin-top: 12px; text-align: left; }
+.intro-row { display: grid; grid-template-columns: 100px 1fr; align-items: center; gap: 10px; font-size: 12px; }
+.intro-row i { height: 8px; overflow: hidden; border-radius: 9px; background: var(--surface-muted); }
+.intro-row b { display: block; height: 100%; background: var(--plum); transform-origin: left; }
+.intro-preview small { color: var(--text-muted); font-size: 10px; }
+.intro-final { position: relative; display: grid; justify-items: center; width: min(92%, 520px); margin: auto; padding: 56px 0 24px; text-align: center; }
+.intro-final > img { width: 56px; height: 56px; }
+.intro-final > p { margin: 12px 0 0; font-size: 18px; }
+.intro-final h1 { display: flex; margin: 4px 0 18px; font-size: clamp(48px, 8vw, 88px); letter-spacing: -.04em; line-height: 1.1; text-shadow: 0 0 34px color-mix(in srgb, var(--plum) 45%, transparent); }
+.intro-final h1 span { display: inline-block; }
+.intro-panel { box-sizing: border-box; width: 100%; padding: 18px; border: 1px solid var(--line); border-radius: var(--radius-card); background: var(--surface-raised); }
+.intro-tabs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+.intro-tabs button { position: relative; padding: 11px 4px; border: 0; background: none; color: var(--text); font: inherit; font-weight: 700; cursor: pointer; }
+.intro-tabs i { position: absolute; inset: 0; border-radius: 13px; background: color-mix(in srgb, var(--plum) 20%, transparent); }
+.intro-tabs span { position: relative; }
+.intro-start { width: 100%; margin-top: 16px; padding: 13px; border: 0; border-radius: var(--radius-pill); background: var(--primary); color: var(--on-primary); font: inherit; font-weight: 700; cursor: pointer; }
+.intro-skip, .intro-replay { position: fixed; z-index: 1001; padding: 9px 16px; border: 1px solid var(--line); border-radius: var(--radius-pill); background: var(--surface-raised); color: var(--text); font: inherit; cursor: pointer; }
+.intro-skip { top: max(20px, env(safe-area-inset-top)); right: max(20px, env(safe-area-inset-right)); }
+.intro-replay { z-index: 5; left: max(18px, env(safe-area-inset-left)); bottom: max(18px, env(safe-area-inset-bottom)); }
+.intro button:focus-visible, .intro-replay:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
+@media (max-width: 480px) {
+    .intro-question { top: 13%; width: calc(100% - 36px); font-size: clamp(27px, 8vw, 36px); }
+    .intro-final { width: calc(100% - 32px); padding-top: 68px; }
+    .intro-final > p { font-size: 16px; }
+    .intro-panel { padding: 14px; }
+    .intro-tabs { gap: 3px; }
+    .intro-tabs button { font-size: 12px; }
+}

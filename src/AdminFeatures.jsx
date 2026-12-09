@@ -56,7 +56,7 @@ const resourceConfig = {
 export function ClassManagementView({ rows, students, loading, onEdit, onManageStudents, onViewStats }) {
     const assignedCount = students.filter((student) => student.status !== 'inactive' && student.classId).length;
     return <div className="classes-view">
-        <div className="class-summary-row"><div><span className="class-summary-number">{rows.length}</span><span>kelas terdaftar</span></div><p>{assignedCount} siswa telah ditempatkan dalam kelas.</p><span className="summary-flower" aria-hidden="true">✳</span></div>
+        <div className="class-summary-row"><div><span className="class-summary-number">{rows.length}</span><span>kelas terdaftar</span></div><p>{assignedCount} siswa telah ditempatkan dalam kelas.</p></div>
         {rows.length ? <div className="class-grid">{rows.map((item, index) => {
             const roster = students.filter((student) => student.status !== 'inactive' && student.classId === item.id);
             return <article className={`class-card class-card-${item.accent || ['lavender', 'mint', 'peach', 'blue'][index % 4]}`} key={item.id}>
