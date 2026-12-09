@@ -133,11 +133,10 @@ button:disabled { cursor: not-allowed; }
 
 .main-area { min-width: 0; }
 .topbar { position: sticky; top: 0; z-index: 10; display: flex; align-items: center; justify-content: space-between; height: 70px; padding: 0 clamp(21px, 3.2vw, 47px); border-bottom: 1px solid var(--line); background: color-mix(in srgb, var(--surface) 93%, transparent); backdrop-filter: blur(12px); }
-.topbar-start, .topbar-actions, .breadcrumbs { display: flex; align-items: center; }
+.topbar-start, .breadcrumbs { display: flex; align-items: center; }
 .breadcrumbs { gap: 9px; color: var(--text-muted); font-size: 11px; }
 .breadcrumbs > svg { color: var(--text-muted); }
 .breadcrumbs strong { color: var(--text-soft); font-weight: 650; }
-.topbar-actions { gap: 12px; }
 .connection-pill { display: inline-flex; align-items: center; gap: 7px; width: max-content; min-height: 27px; padding: 0 10px; border: 1px solid var(--line); border-radius: 100px; color: var(--text-soft); background: var(--surface); font-size: 10px; font-weight: 680; white-space: nowrap; }
 .status-light { width: 6px; height: 6px; border-radius: 50%; background: var(--text-muted); }
 .connection-pill.emulator .status-light { background: #a47dcb; }
@@ -146,8 +145,6 @@ button:disabled { cursor: not-allowed; }
 .connection-pill.checking .status-light { background: #be9b61; }
 .icon-button { display: grid; place-items: center; flex: 0 0 36px; width: 36px; height: 36px; padding: 0; border: 1px solid var(--line); border-radius: 11px; color: var(--text-soft); background: var(--surface); transition: color .18s ease, border-color .18s ease, background .18s ease; }
 .icon-button:hover { color: var(--plum-strong); border-color: var(--plum); background: var(--plum-soft); }
-.notification-button { position: relative; }
-.notification-dot { position: absolute; top: 7px; right: 7px; width: 6px; height: 6px; border: 1px solid var(--surface); border-radius: 50%; background: #a47dcb; }
 
 .page-content { width: min(100%, 1480px); min-height: calc(100vh - 70px); padding: 31px clamp(21px, 3.2vw, 47px) 20px; margin: 0 auto; animation: page-enter .5s cubic-bezier(.16, 1, .3, 1) both; }
 @keyframes page-enter { from { opacity: .45; transform: translateY(8px); filter: blur(3px); } to { opacity: 1; transform: translateY(0); filter: blur(0); } }
@@ -601,9 +598,7 @@ dialog::backdrop { overflow: hidden; overscroll-behavior: contain; }
   .topbar { height: 62px; padding: 0 17px; }
   .topbar-start { gap: 9px; }
   .mobile-menu { display: grid !important; }
-  .topbar-actions { gap: 7px; }
   .connection-pill { min-height: 25px; padding: 0 8px; font-size: 8px; }
-  .notification-button { flex-basis: 33px; width: 33px; height: 33px; }
   .page-content { min-height: calc(100vh - 62px); padding: 24px 17px 18px; }
   .page-heading-row { align-items: flex-start; margin-bottom: 18px; }
   .page-heading-row h1 { font-size: 23px; }
@@ -647,7 +642,6 @@ dialog::backdrop { overflow: hidden; overscroll-behavior: contain; }
   .breadcrumbs { gap: 5px; font-size: 9px; }
   .breadcrumbs > span { display: none; }
   .breadcrumbs > svg { display: none; }
-  .topbar-actions { gap: 5px; }
   .connection-pill { max-width: 108px; overflow: hidden; text-overflow: ellipsis; }
   .page-content { padding: 20px 13px 15px; }
   .page-heading-row { display: grid; gap: 11px; }
@@ -821,7 +815,6 @@ dialog::backdrop { overflow: hidden; overscroll-behavior: contain; }
 }
 .backup-note { display: flex; align-items: center; gap: 7px; padding: 0 18px 16px; margin: 0; color: var(--text-muted); font-size: 8px; line-height: 1.5; }
 .backup-note svg { flex: 0 0 auto; color: var(--peach-ink); }
-.notification-button.has-notifications .notification-dot { width: 8px; height: 8px; background: var(--red); }
 .status-label.inactive { color: var(--text-muted); }
 .status-label.inactive i { background: var(--text-muted); }
 .member-actions { display: flex; justify-content: flex-end; gap: 4px; }

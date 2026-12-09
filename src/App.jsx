@@ -5,7 +5,7 @@ import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import Lenis from 'lenis';
 import { motion, useMotionValue, useReducedMotion, useSpring } from 'motion/react';
 import {
-    ArrowDownLeft, ArrowDownRight, ArrowLeft, ArrowRight, Bell, BookOpen, CalendarDays, Check, ClipboardCheck,
+    ArrowDownLeft, ArrowDownRight, ArrowLeft, ArrowRight, BookOpen, CalendarDays, Check, ClipboardCheck,
     ChevronDown, ChevronRight, Clock3, ClipboardList, Download,
     LayoutDashboard, LogOut, Menu, Monitor, Moon,
     PanelLeftClose, PanelLeftOpen, Plus, Search, Settings2, ShieldCheck, Sun, Users, Wallet, X,
@@ -601,10 +601,6 @@ function App() {
                     <div className="topbar-start">
                         <button ref={mobileMenuButtonRef} type="button" className="icon-button mobile-menu" aria-label="Buka navigasi" aria-controls="classify-sidebar" aria-expanded={mobileNavOpen} onClick={() => setMobileNavOpen(true)}><Menu size={20} aria-hidden="true" /></button>
                         <motion.div key={activePage} className="breadcrumbs" initial={reduceMotion ? false : { opacity: 0.55, y: 4 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: reduceMotion ? 0 : 0.25, ease: 'easeOut' }}><span>Portal sekolah</span><ChevronRight size={14} /><strong>{currentTitle}</strong></motion.div>
-                    </div>
-                    <div className="topbar-actions">
-
-                        <button className={`icon-button notification-button ${dashboard?.notificationCount ? 'has-notifications' : ''}`} aria-label={`Notifikasi${dashboard?.notificationCount ? `, ${dashboard.notificationCount} pengumuman` : ''}`} onClick={() => { navigateTo('events'); setNotice(dashboard?.notificationCount ? `${dashboard.notificationCount} pengumuman tersedia di kalender akademik.` : 'Belum ada pengumuman baru.'); }}><Bell size={18} />{dashboard?.notificationCount > 0 && <span className="notification-dot" />}</button>
                     </div>
                 </header>
 
