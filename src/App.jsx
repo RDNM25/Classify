@@ -720,7 +720,7 @@ function DashboardView({ data, calendarEvents, focusedEventId, loading, onNaviga
         const item = historyByDate.get(dateKey);
         return item
             ? { ...item, recorded: true, rate: studentCount ? Math.round((item.hadir / studentCount) * 1000) / 10 : 0 }
-            : { date: dateKey, recorded: false, rate: null };
+            : { date: dateKey, recorded: false, rate: 0 };
     });
     const recordedChartHistory = chartHistory.filter((item) => item.recorded);
     const averageRangeRate = recordedChartHistory.length ? Math.round(recordedChartHistory.reduce((sum, item) => sum + item.rate, 0) / recordedChartHistory.length) : 0;
