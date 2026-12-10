@@ -627,16 +627,18 @@ app.get('/api/resources/:resource', async (req, res, next) => {
     if (req.params.resource === 'presence') {
       const schoolId = req.admin.schoolId;
       const { data: members, error: membersError } = await supabase.from('pengguna')
-        .select('auth_uid')
+        .select('auth_uid, role')
         .eq('school_id', schoolId)
-        .eq('status', 'active')
-        .not('auth_uid', 'is', null);
+        .eq('status', 'active');
       if (membersError) throw membersError;
 
-      const userIds = [...new Set((members || []).map((member) => member.auth_uid).filter(Boolean))];
-      if (!userIds.length) return res.json({ userIds: [], onlineCount: 0 });
+      const activeMembers = members || [];
+      const userIds = [...new Set(activeMembers.map((member) => member.auth_uid).filter(Boolean))];
+      const studentIds = new Set(activeMembers.filter((member) => member.role === 'student' && member.auth_uid).map((member) => member.auth_uid));
+      const studentCount = activeMembers.filter((member) => member.role === 'student').length;
+      if (!userIds.length) return res.json({ userIds: [], onlineCount: 0, studentOnlineCount: 0, studentLinkedCount: 0, studentCount });
 
-      const onlineSince = new Date(Date.now() - 2 * 60 * 1000).toISOString();
+      const onlineSince = new Date(Date.now() - 90 * 1000).toISOString();
       const { data: sessions, error: presenceError } = await supabase.from('classify_user_presence')
         .select('user_id')
         .in('user_id', userIds)
@@ -644,7 +646,14 @@ app.get('/api/resources/:resource', async (req, res, next) => {
       if (presenceError) throw presenceError;
 
       const onlineUserIds = [...new Set((sessions || []).map((session) => session.user_id))];
-      return res.json({ userIds: onlineUserIds, onlineCount: onlineUserIds.length });
+      const studentOnlineCount = onlineUserIds.filter((userId) => studentIds.has(userId)).length;
+      return res.json({
+        userIds: onlineUserIds,
+        onlineCount: onlineUserIds.length,
+        studentOnlineCount,
+        studentLinkedCount: studentIds.size,
+        studentCount,
+      });
     }
 
     if (req.params.resource === 'uniform-violations') {

@@ -8,7 +8,7 @@ import {
     ArrowDownLeft, ArrowDownRight, ArrowLeft, ArrowRight, BookOpen, CalendarDays, Check, ClipboardCheck,
     ChevronDown, ChevronLeft, ChevronRight, Clock3, ClipboardList, Download,
     LayoutDashboard, LogOut, Menu, Monitor, Moon,
-    PanelLeftClose, PanelLeftOpen, Plus, Search, Settings2, ShieldCheck, Sun, Users, Wallet, X,
+    PanelLeftClose, PanelLeftOpen, Plus, RefreshCw, Search, Settings2, ShieldCheck, Sun, Users, Wallet, X,
 } from 'lucide-react';
 import { auth, onAuthStateChanged, requestPasswordReset, signInWithEmailAndPassword, signOut, updatePassword } from './lib/supabaseClient';
 import { apiRequest } from './services/api';
@@ -860,28 +860,54 @@ function DataPanel({ children, className = '' }) { return <section className={`p
 function MembersView({ rows, classes, loading, query, setQuery, onEdit, onToggleStatus, onCreateAccess, onViewProfile }) {
     const [filter, setFilter] = useState('Semua');
     const [classFilter, setClassFilter] = useState('all');
-    const [presence, setPresence] = useState({ state: 'loading', userIds: new Set(), onlineCount: 0 });
+    const [presence, setPresence] = useState({ state: 'loading', userIds: new Set(), onlineCount: 0, studentOnlineCount: 0, studentLinkedCount: 0, studentCount: 0, checkedAt: null });
+    const [presenceRefreshing, setPresenceRefreshing] = useState(false);
+    const [presenceAnnouncement, setPresenceAnnouncement] = useState('');
+    const presenceRequestRef = useRef(false);
+    const presenceMountedRef = useRef(true);
+
     useEffect(() => {
-        let mounted = true;
-        const refreshPresence = async () => {
-            if (document.visibilityState !== 'visible') return;
-            try {
-                const result = await apiRequest('/resources/presence');
-                if (mounted) setPresence({ state: 'ready', userIds: new Set(result.userIds || []), onlineCount: result.onlineCount || 0 });
-            } catch {
-                if (mounted) setPresence((current) => current.state === 'ready' ? current : { ...current, state: 'error' });
-            }
-        };
+        presenceMountedRef.current = true;
+        return () => { presenceMountedRef.current = false; };
+    }, []);
+
+    const refreshPresence = useCallback(async (announce = false) => {
+        if (document.visibilityState !== 'visible' || presenceRequestRef.current) return;
+        presenceRequestRef.current = true;
+        if (presenceMountedRef.current) setPresenceRefreshing(true);
+        try {
+            const result = await apiRequest('/resources/presence');
+            if (presenceMountedRef.current) setPresence({
+                state: 'ready',
+                userIds: new Set(result.userIds || []),
+                onlineCount: result.onlineCount || 0,
+                studentOnlineCount: result.studentOnlineCount || 0,
+                studentLinkedCount: result.studentLinkedCount || 0,
+                studentCount: result.studentCount || 0,
+                checkedAt: new Date(),
+            });
+            if (announce && presenceMountedRef.current) setPresenceAnnouncement(`${result.onlineCount || 0} pengguna online. ${result.studentOnlineCount || 0} siswa online, ${Math.max(0, (result.studentLinkedCount || 0) - (result.studentOnlineCount || 0))} siswa offline, dan ${Math.max(0, (result.studentCount || 0) - (result.studentLinkedCount || 0))} belum terhubung.`);
+        } catch {
+            if (presenceMountedRef.current) setPresence((current) => ({ ...current, state: 'error' }));
+            if (announce && presenceMountedRef.current) setPresenceAnnouncement('Status online gagal diperbarui.');
+        } finally {
+            presenceRequestRef.current = false;
+            if (presenceMountedRef.current) setPresenceRefreshing(false);
+        }
+    }, []);
+
+    useEffect(() => {
         void refreshPresence();
-        const timer = window.setInterval(refreshPresence, 30_000);
+        const timer = window.setInterval(() => { void refreshPresence(); }, 15_000);
         const onVisibilityChange = () => { if (document.visibilityState === 'visible') void refreshPresence(); };
         document.addEventListener('visibilitychange', onVisibilityChange);
+        window.addEventListener('focus', onVisibilityChange);
         return () => {
-            mounted = false;
             window.clearInterval(timer);
             document.removeEventListener('visibilitychange', onVisibilityChange);
+            window.removeEventListener('focus', onVisibilityChange);
         };
-    }, []);
+    }, [refreshPresence]);
     const classRows = rows.filter((row) => classFilter === 'all'
         || (classFilter === 'unassigned' && row.role === 'student' && !row.classId)
         || row.classId === classFilter);
@@ -899,9 +925,16 @@ function MembersView({ rows, classes, loading, query, setQuery, onEdit, onToggle
             <label className="search-field"><Search size={17} /><span className="sr-only">Cari warga sekolah</span><input type="search" name="q" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Cari nama atau nomor induk" /></label>
             <button type="button" className="icon-button export-button" aria-label="Unduh daftar" onClick={() => downloadCsv(visibleRows, 'warga-sekolah.csv')}><Download size={17} /></button>
         </search>
-        <div className={`member-live-summary ${presence.state}`} role="status" aria-live="polite">
-            <i aria-hidden="true" />
-            {presence.state === 'ready' ? `${presence.onlineCount} pengguna online` : presence.state === 'error' ? 'Status online tidak tersedia' : 'Memuat status online'}
+        <div className={`member-live-summary ${presence.state}`} role="group" aria-label="Status online warga sekolah">
+            <div className="member-live-details">
+                <span className="member-live-total"><i aria-hidden="true" />{presence.state === 'ready' ? `${presence.onlineCount} pengguna online` : presence.state === 'error' ? 'Status online tidak tersedia' : 'Memuat status online'}</span>
+                {presence.state === 'ready' && <span className="member-live-students">Siswa: {presence.studentOnlineCount} online · {Math.max(0, presence.studentLinkedCount - presence.studentOnlineCount)} offline · {Math.max(0, presence.studentCount - presence.studentLinkedCount)} belum terhubung</span>}
+            </div>
+            <div className="member-live-actions">
+                {presence.checkedAt && <span className="member-live-time">Diperbarui {presence.checkedAt.toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' })}</span>}
+                <button type="button" className="member-presence-refresh" aria-label="Perbarui status online" title="Perbarui status online" disabled={presenceRefreshing} onClick={() => { void refreshPresence(true); }}><RefreshCw size={15} className={presenceRefreshing ? 'is-refreshing' : ''} aria-hidden="true" /></button>
+            </div>
+            <span className="sr-only" role="status" aria-live="polite">{presenceAnnouncement}</span>
         </div>
         <p className="table-scroll-cue member-table-scroll-cue"><ArrowRight size={13} aria-hidden="true" />Geser tabel untuk melihat kolom lainnya</p>
         <div className="table-wrap member-table-wrap" role="region" tabIndex={0} aria-label="Daftar warga sekolah. Gulir secara horizontal untuk melihat semua kolom."><table aria-busy={loading}><thead><tr><th>Nama</th><th>Peran</th><th>Kelas / bidang</th><th>Email</th><th>Status akun / aplikasi</th><th><span className="sr-only">Aksi</span></th></tr></thead><tbody>

@@ -297,7 +297,18 @@ button:disabled { cursor: not-allowed; }
 .data-toolbar { display: flex; align-items: center; gap: 11px; min-height: 61px; padding: 12px 17px; border-bottom: 1px solid var(--line); }
 .filter-tabs { border-radius: var(--radius-pill); }
 .member-filter-tabs { flex: 0 0 auto; }
-.member-live-summary { display: flex; align-items: center; gap: 8px; min-height: 42px; padding: 0 18px; border-bottom: 1px solid var(--line); color: var(--text-muted); font-size: 12px; font-weight: 650; }
+.member-live-summary { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 48px; padding: 5px 18px; border-bottom: 1px solid var(--line); color: var(--text-muted); font-size: 12px; font-weight: 650; }
+.member-live-details { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 18px; min-width: 0; }
+.member-live-total { display: inline-flex; align-items: center; gap: 8px; white-space: nowrap; }
+.member-live-students { color: var(--text-soft); font-size: 11px; font-weight: 600; }
+.member-live-actions { display: flex; align-items: center; gap: 9px; flex: 0 0 auto; }
+.member-live-time { color: var(--text-muted); font-size: 10px; font-weight: 550; white-space: nowrap; }
+.member-presence-refresh { display: grid; width: 30px; height: 30px; place-items: center; padding: 0; border: 1px solid var(--line); border-radius: 50%; color: var(--text-soft); background: var(--surface); cursor: pointer; transition: color 160ms ease, border-color 160ms ease, background-color 160ms ease; }
+.member-presence-refresh:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+.member-presence-refresh:disabled { cursor: wait; opacity: .6; }
+@media (hover: hover) { .member-presence-refresh:hover:not(:disabled) { color: var(--plum-strong); border-color: var(--plum); background: var(--plum-soft); } }
+.member-presence-refresh .is-refreshing { animation: member-presence-spin 900ms linear infinite; }
+@keyframes member-presence-spin { to { transform: rotate(360deg); } }
 .member-live-summary i, .presence-label i { flex: 0 0 7px; width: 7px; height: 7px; border-radius: 50%; background: var(--text-muted); }
 .member-live-summary.ready i, .presence-label.online i { background: #68a487; box-shadow: 0 0 0 3px color-mix(in srgb, #68a487 16%, transparent); }
 .member-live-summary.error i, .presence-label.offline i { background: #9ca0a5; }
@@ -726,6 +737,11 @@ dialog::backdrop { overflow: hidden; overscroll-behavior: contain; }
   .attendance-date-picker { width: auto; min-width: 0; flex: 1 1 auto; }
   .attendance-date-picker .date-picker-trigger { min-width: 0; }
   .attendance-date-filter .attendance-date-picker .date-picker-popover { right: auto; left: -46px; width: min(328px, calc(100vw - 34px)); }
+  .member-live-summary { align-items: flex-start; padding-inline: 12px; }
+  .member-live-details { display: grid; gap: 3px; }
+  .member-live-students { font-size: 10px; }
+  .member-live-actions { gap: 5px; }
+  .member-live-time { font-size: 9px; }
   .attendance-metric { min-height: 99px; padding: 11px; }
   .attendance-metric > strong { font-size: 21px; }
   .section-toolbar { align-items: flex-start; padding: 14px; }
@@ -1191,7 +1207,7 @@ h1, h2, h3, .brand-name, .class-card h2 { font-family: var(--font-display); }
 .date-picker-today:hover { background: var(--plum-soft); }
 .date-picker-done { color: var(--on-primary); background: var(--plum); }
 .date-picker-done:hover { background: var(--plum-strong); }
-@media (prefers-reduced-motion: reduce) { .date-picker-popover { animation: none; } .date-picker-day, .date-picker-trigger, .date-picker-nav, .attendance-date-step, .date-picker-time-badge, .date-picker-time-badge input[type='time'] { transition: none; } .attendance-date-step:active { transform: none; } }
+@media (prefers-reduced-motion: reduce) { .date-picker-popover { animation: none; } .date-picker-day, .date-picker-trigger, .date-picker-nav, .attendance-date-step, .date-picker-time-badge, .date-picker-time-badge input[type='time'], .member-presence-refresh { transition: none; } .attendance-date-step:active { transform: none; } .member-presence-refresh .is-refreshing { animation: none; } }
 .form-field { display: grid; align-content: start; gap: 7px; min-width: 0; color: var(--text-soft); font-size: 12px; font-weight: 730; }
 .form-field-label { display: block; }
 .form-split:has(> .form-field .date-picker) { grid-template-columns: minmax(0, 1fr); }
@@ -1367,8 +1383,8 @@ table td strong { color: var(--text-strong); }
 .calendar-today-button { transition: transform 160ms ease-out, color 160ms ease-out, background-color 160ms ease-out; }
 
 @media (pointer: coarse) {
-  .button, .icon-button, .calendar-icon-button, .attendance-date-step, .calendar-today-button, .nav-link, .module-tabs button, .select-pill, .panel-more { min-height: 48px; }
-  .icon-button, .calendar-icon-button, .attendance-date-step { min-width: 48px; width: 48px; height: 48px; flex-basis: 48px; }
+  .button, .icon-button, .calendar-icon-button, .attendance-date-step, .member-presence-refresh, .calendar-today-button, .nav-link, .module-tabs button, .select-pill, .panel-more { min-height: 48px; }
+  .icon-button, .calendar-icon-button, .attendance-date-step, .member-presence-refresh { min-width: 48px; width: 48px; height: 48px; flex-basis: 48px; }
   .calendar-day { min-height: 52px; }
   .row-more { min-width: 48px; min-height: 48px; }
   .member-status-button { min-height: 44px; padding-inline: 12px; }
