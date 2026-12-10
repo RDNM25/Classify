@@ -418,13 +418,18 @@ dialog::backdrop { overflow: hidden; overscroll-behavior: contain; }
 .attendance-type-filter { display: flex; align-items: center; }
 .attendance-role-segment { width: min(100%, 310px); background: var(--surface-soft); }
 .attendance-role-segment .uilora-segmented__item { min-height: 38px; flex: 1; }
-.attendance-date-filter { display: inline-flex; align-items: center; gap: 9px; min-height: 40px; padding: 0 12px; border: 1px solid var(--line); border-radius: var(--radius-pill); color: var(--text-soft); background: var(--surface); transition: border-color 160ms ease, box-shadow 160ms ease; }
-.attendance-date-filter > span { color: var(--text-muted); font-size: 11px; font-weight: 650; white-space: nowrap; }
-.attendance-date-filter > svg { flex: 0 0 auto; color: var(--plum-strong); }
-.attendance-date-filter input { width: 145px; min-width: 0; min-height: 36px; padding: 0; border: 0; border-radius: 0; outline: 0; color: var(--text-strong); background: transparent; font: inherit; font-size: 12px; font-weight: 680; }
-.attendance-date-filter:focus-within { border-color: var(--focus); box-shadow: 0 0 0 3px color-mix(in srgb, var(--focus) 14%, transparent); }
-.attendance-date-filter input:focus-visible { outline: 2px solid var(--focus); outline-offset: 3px; border-radius: 4px; }
-:root[data-theme='dark'] .attendance-date-filter input { color-scheme: dark; }
+.attendance-date-filter { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.attendance-date-step { display: grid; place-items: center; flex: 0 0 36px; width: 36px; height: 36px; padding: 0; border: 1px solid var(--line); border-radius: 50%; color: var(--text-soft); background: var(--surface); cursor: pointer; transition: color 160ms ease, border-color 160ms ease, background-color 160ms ease, transform 160ms ease; }
+.attendance-date-step:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+@media (hover: hover) { .attendance-date-step:hover { color: var(--plum-strong); border-color: var(--plum); background: var(--plum-soft); } }
+.attendance-date-picker { width: 190px; flex: 0 1 190px; }
+.attendance-date-picker .date-picker-control { gap: 0; }
+.attendance-date-picker .date-picker-trigger { min-height: 44px; padding: 4px 8px; border-radius: 14px; }
+.attendance-date-picker .date-picker-trigger-icon { flex-basis: 30px; width: 30px; height: 30px; border-radius: 9px; }
+.attendance-date-picker .date-picker-trigger-copy { gap: 1px; }
+.attendance-date-picker .date-picker-trigger-copy strong { font-size: 12px; }
+.attendance-date-picker .date-picker-trigger-copy small { font-size: 9px; }
+.attendance-date-picker .date-picker-popover { right: 0; left: auto; }
 .attendance-metrics { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 13px; }
 .attendance-metric { display: grid; gap: 5px; min-height: 112px; padding: 15px; border: 1px solid var(--line); border-radius: 14px; background: var(--surface); }
 .attendance-metric > span { color: var(--text-soft); font-size: 9px; font-weight: 700; }
@@ -716,8 +721,11 @@ dialog::backdrop { overflow: hidden; overscroll-behavior: contain; }
   .attendance-metrics { gap: 9px; }
   .attendance-controls { align-items: stretch; }
   .attendance-type-filter, .attendance-role-segment { width: 100%; max-width: none; }
-  .attendance-date-filter { justify-content: space-between; min-height: 44px; }
-  .attendance-date-filter input { width: min(52vw, 172px); min-height: 40px; }
+  .attendance-date-filter { width: 100%; justify-content: center; }
+  .attendance-date-step { flex-basis: 40px; width: 40px; height: 40px; }
+  .attendance-date-picker { width: auto; min-width: 0; flex: 1 1 auto; }
+  .attendance-date-picker .date-picker-trigger { min-width: 0; }
+  .attendance-date-filter .attendance-date-picker .date-picker-popover { right: auto; left: -46px; width: min(328px, calc(100vw - 34px)); }
   .attendance-metric { min-height: 99px; padding: 11px; }
   .attendance-metric > strong { font-size: 21px; }
   .section-toolbar { align-items: flex-start; padding: 14px; }
@@ -1183,7 +1191,7 @@ h1, h2, h3, .brand-name, .class-card h2 { font-family: var(--font-display); }
 .date-picker-today:hover { background: var(--plum-soft); }
 .date-picker-done { color: var(--on-primary); background: var(--plum); }
 .date-picker-done:hover { background: var(--plum-strong); }
-@media (prefers-reduced-motion: reduce) { .date-picker-popover { animation: none; } .date-picker-day, .date-picker-trigger, .date-picker-nav, .date-picker-time-badge, .date-picker-time-badge input[type='time'] { transition: none; } }
+@media (prefers-reduced-motion: reduce) { .date-picker-popover { animation: none; } .date-picker-day, .date-picker-trigger, .date-picker-nav, .attendance-date-step, .date-picker-time-badge, .date-picker-time-badge input[type='time'] { transition: none; } .attendance-date-step:active { transform: none; } }
 .form-field { display: grid; align-content: start; gap: 7px; min-width: 0; color: var(--text-soft); font-size: 12px; font-weight: 730; }
 .form-field-label { display: block; }
 .form-split:has(> .form-field .date-picker) { grid-template-columns: minmax(0, 1fr); }
@@ -1353,14 +1361,14 @@ table td strong { color: var(--text-strong); }
 .table-skeleton-announcer td { height: 1px; padding: 0; border: 0; }
 @keyframes classify-shimmer { to { background-position: -240% 0; } }
 
-.icon-button, .calendar-icon-button, .calendar-today-button, .nav-link, .module-tabs button { transition-property: transform, color, background-color, border-color; }
-.icon-button:active:not(:disabled), .calendar-icon-button:active:not(:disabled), .calendar-today-button:active:not(:disabled), .nav-link:active:not(:disabled), .module-tabs button:active:not(:disabled) { transform: scale(.97); }
+.icon-button, .calendar-icon-button, .attendance-date-step, .calendar-today-button, .nav-link, .module-tabs button { transition-property: transform, color, background-color, border-color; }
+.icon-button:active:not(:disabled), .calendar-icon-button:active:not(:disabled), .attendance-date-step:active:not(:disabled), .calendar-today-button:active:not(:disabled), .nav-link:active:not(:disabled), .module-tabs button:active:not(:disabled) { transform: scale(.97); }
 .calendar-icon-button { transition-duration: 160ms; }
 .calendar-today-button { transition: transform 160ms ease-out, color 160ms ease-out, background-color 160ms ease-out; }
 
 @media (pointer: coarse) {
-  .button, .icon-button, .calendar-icon-button, .calendar-today-button, .nav-link, .module-tabs button, .select-pill, .panel-more { min-height: 48px; }
-  .icon-button, .calendar-icon-button { min-width: 48px; width: 48px; height: 48px; flex-basis: 48px; }
+  .button, .icon-button, .calendar-icon-button, .attendance-date-step, .calendar-today-button, .nav-link, .module-tabs button, .select-pill, .panel-more { min-height: 48px; }
+  .icon-button, .calendar-icon-button, .attendance-date-step { min-width: 48px; width: 48px; height: 48px; flex-basis: 48px; }
   .calendar-day { min-height: 52px; }
   .row-more { min-width: 48px; min-height: 48px; }
   .member-status-button { min-height: 44px; padding-inline: 12px; }
@@ -1534,7 +1542,7 @@ table td strong { color: var(--text-strong); }
   .sidebar .help-copy,
   .sidebar .account-row > span:nth-child(2),
   .sidebar .nav-link > span:not(.nav-dot) { transition: none; }
-  .nav-link, .icon-button, .calendar-icon-button, .calendar-today-button, .module-tabs button, .uilora-segmented__item, .account-row {
+  .nav-link, .icon-button, .calendar-icon-button, .attendance-date-step, .calendar-today-button, .module-tabs button, .uilora-segmented__item, .account-row {
     transition-property: color, background-color, border-color;
     transition-duration: 180ms;
     transition-timing-function: ease;
@@ -1543,7 +1551,7 @@ table td strong { color: var(--text-strong); }
   .help-card { transition: background-color 160ms ease, border-color 160ms ease; }
   .class-card { transition: box-shadow 180ms ease-out; }
   .switch > span { transition: none; }
-  .icon-button:active:not(:disabled), .calendar-icon-button:active:not(:disabled), .calendar-today-button:active:not(:disabled), .nav-link:active:not(:disabled), .module-tabs button:active:not(:disabled), .button:active:not(:disabled), .uilora-segmented__item:active:not(:disabled) { transform: none; }
+  .icon-button:active:not(:disabled), .calendar-icon-button:active:not(:disabled), .attendance-date-step:active:not(:disabled), .calendar-today-button:active:not(:disabled), .nav-link:active:not(:disabled), .module-tabs button:active:not(:disabled), .button:active:not(:disabled), .uilora-segmented__item:active:not(:disabled) { transform: none; }
   .help-card:hover, .class-card:hover { transform: none; }
 }
 

@@ -6,7 +6,7 @@ import Lenis from 'lenis';
 import { motion, useMotionValue, useReducedMotion, useSpring } from 'motion/react';
 import {
     ArrowDownLeft, ArrowDownRight, ArrowLeft, ArrowRight, BookOpen, CalendarDays, Check, ClipboardCheck,
-    ChevronDown, ChevronRight, Clock3, ClipboardList, Download,
+    ChevronDown, ChevronLeft, ChevronRight, Clock3, ClipboardList, Download,
     LayoutDashboard, LogOut, Menu, Monitor, Moon,
     PanelLeftClose, PanelLeftOpen, Plus, Search, Settings2, ShieldCheck, Sun, Users, Wallet, X,
 } from 'lucide-react';
@@ -936,7 +936,11 @@ function AttendanceView({ rows, students, teachers, classes, memberType, onMembe
     return <div className="content-stack">
         <search className="attendance-controls" aria-label="Filter daftar kehadiran">
             <div className="attendance-type-filter"><UiloraSegmented className="attendance-role-segment" ariaLabel="Jenis kehadiran" value={memberType} onChange={onMemberTypeChange} options={typeOptions} /></div>
-            <label className="attendance-date-filter" htmlFor="attendance-date-filter"><CalendarDays size={17} aria-hidden="true" /><span>Lihat tanggal</span><input id="attendance-date-filter" name="attendanceDate" type="date" value={selectedDate} required onChange={(event) => { if (event.target.value) onDateChange(event.target.value); }} /></label>
+            <div className="attendance-date-filter" role="group" aria-label="Pilih tanggal kehadiran">
+                <button type="button" className="attendance-date-step" aria-label="Hari sebelumnya" title="Hari sebelumnya" onClick={() => onDateChange(shiftDateValue(selectedDate, -1))}><ChevronLeft size={17} aria-hidden="true" /></button>
+                <DateTimePicker name="attendanceDate" value={selectedDate} onChange={onDateChange} className="attendance-date-picker" triggerLabel="Pilih tanggal kehadiran" description="Lihat tanggal" />
+                <button type="button" className="attendance-date-step" aria-label="Hari berikutnya" title="Hari berikutnya" onClick={() => onDateChange(shiftDateValue(selectedDate, 1))}><ChevronRight size={17} aria-hidden="true" /></button>
+            </div>
         </search>
         <div className="attendance-metrics"><div className="attendance-metric metric-mint"><span>Hadir</span><strong>{counts.hadir}</strong><small><Check size={14} />{peopleLabel[0].toUpperCase() + peopleLabel.slice(1)} tercatat hadir</small></div><div className="attendance-metric metric-lilac"><span>Izin</span><strong>{counts.izin}</strong><small><ArrowDownLeft size={14} />Dengan keterangan</small></div><div className="attendance-metric metric-peach"><span>Sakit</span><strong>{counts.sakit}</strong><small><ArrowDownRight size={14} />Dengan keterangan</small></div><div className="attendance-metric metric-white"><span>Belum tercatat</span><strong>{Math.max(0, activePeople.length - recordedCount)}</strong><small><Clock3 size={14} />Dari {activePeople.length} {peopleLabel} aktif</small></div></div>
         <DataPanel><div className="section-toolbar"><div><h2>Daftar kehadiran {peopleLabel}</h2><p>{formatDate(new Date(`${selectedDate}T12:00:00`), { weekday: 'long', day: 'numeric', month: 'long' })}</p></div><button className="button button-soft" onClick={onRecord}><Plus size={16} />Catat kehadiran</button></div>
@@ -1172,6 +1176,11 @@ function dateInputValue(value) {
     const date = value ? getEventDate(value) : new Date();
     if (Number.isNaN(date.valueOf())) return '';
     return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
+}
+function shiftDateValue(value, amount) {
+    const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value || '');
+    if (!match) return dateInputValue();
+    return dateInputValue(new Date(Number(match[1]), Number(match[2]) - 1, Number(match[3]) + amount, 12));
 }
 function datetimeLocalValue(value) {
     const date = value ? getEventDate(value) : new Date();

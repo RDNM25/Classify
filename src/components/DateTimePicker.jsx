@@ -21,7 +21,7 @@ function formatLocalValue(date, time, includeTime) {
     return includeTime ? (time ? `${datePart}T${time}` : '') : datePart;
 }
 
-export default function DateTimePicker({ name, value, includeTime = false, describedBy }) {
+export default function DateTimePicker({ name, value, includeTime = false, describedBy, onChange, className = '', triggerLabel, description, disabled = false }) {
     const pickerId = useId();
     const rootRef = useRef(null);
     const triggerRef = useRef(null);
@@ -43,6 +43,16 @@ export default function DateTimePicker({ name, value, includeTime = false, descr
     const monthStart = new Date(visibleMonth.getFullYear(), visibleMonth.getMonth(), 1, 12);
     const firstVisibleDate = new Date(visibleMonth.getFullYear(), visibleMonth.getMonth(), 1 - ((monthStart.getDay() + 6) % 7), 12);
     const days = Array.from({ length: 42 }, (_, index) => new Date(firstVisibleDate.getFullYear(), firstVisibleDate.getMonth(), firstVisibleDate.getDate() + index, 12));
+
+    useEffect(() => {
+        const nextDate = parseValue(value);
+        setSelectedDate(nextDate);
+        setVisibleMonth(new Date(nextDate.getFullYear(), nextDate.getMonth(), 1, 12));
+        if (includeTime) {
+            const nextTime = /T(\d{2}:\d{2})/.exec(value || '')?.[1];
+            if (nextTime) setTime(nextTime);
+        }
+    }, [value, includeTime]);
 
     useEffect(() => {
         if (!open) return undefined;
@@ -71,6 +81,7 @@ export default function DateTimePicker({ name, value, includeTime = false, descr
         setSelectedDate(normalizedDate);
         setVisibleMonth(new Date(normalizedDate.getFullYear(), normalizedDate.getMonth(), 1, 12));
         focusDateAfterUpdate.current = focus;
+        onChange?.(formatLocalValue(normalizedDate, time, includeTime));
     };
 
     const shiftMonth = (amount) => setVisibleMonth((current) => new Date(current.getFullYear(), current.getMonth() + amount, 1, 12));
@@ -91,7 +102,7 @@ export default function DateTimePicker({ name, value, includeTime = false, descr
         }
     };
 
-    return <div className="date-picker" ref={rootRef} onKeyDown={(event) => {
+    return <div className={`date-picker${className ? ` ${className}` : ''}`} ref={rootRef} onKeyDown={(event) => {
         if (event.key === 'Escape' && open) {
             event.preventDefault();
             event.stopPropagation();
@@ -101,9 +112,9 @@ export default function DateTimePicker({ name, value, includeTime = false, descr
     }}>
         <input type="hidden" name={name} value={selectedValue} />
         <div className="date-picker-control">
-            <button className="date-picker-trigger" ref={triggerRef} type="button" aria-label={`Pilih tanggal: ${selectedDateLabel}`} aria-expanded={open} aria-controls={pickerId} aria-describedby={describedBy} onClick={() => setOpen((current) => !current)}>
+            <button className="date-picker-trigger" ref={triggerRef} type="button" disabled={disabled} aria-label={`${triggerLabel || 'Pilih tanggal'}: ${selectedDateLabel}`} aria-expanded={open} aria-controls={pickerId} aria-describedby={describedBy} onClick={() => setOpen((current) => !current)}>
                 <span className="date-picker-trigger-icon"><CalendarDays size={17} /></span>
-                <span className="date-picker-trigger-copy"><strong>{selectedDateShortLabel}</strong><small>{includeTime ? 'Tanggal kegiatan' : 'Tanggal penilaian'}</small></span>
+                <span className="date-picker-trigger-copy"><strong>{selectedDateShortLabel}</strong><small>{description || (includeTime ? 'Tanggal kegiatan' : 'Tanggal penilaian')}</small></span>
                 <ChevronDown className="date-picker-chevron" size={16} />
             </button>
             {includeTime && <div className="date-picker-time-badge"><span className="date-picker-time-prefix" aria-hidden="true">JAM</span><input type="time" aria-label="Waktu kegiatan" value={time} required onChange={(event) => setTime(event.target.value)} /></div>}
