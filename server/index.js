@@ -622,6 +622,60 @@ app.patch('/api/classes/:id', async (req, res, next) => {
   } catch (error) { next(error); }
 });
 
+app.get('/api/support-feedback', async (req, res, next) => {
+  try {
+    const { data: feedback, error } = await supabase.from('classify_user_feedback')
+      .select('id, profile_id, category, message, status, created_at')
+      .eq('school_id', req.admin.schoolId)
+      .order('created_at', { ascending: false })
+      .limit(100);
+    if (error) throw error;
+
+    const profileIds = [...new Set((feedback || []).map((item) => item.profile_id))];
+    const { data: profiles, error: profileError } = profileIds.length
+      ? await supabase.from('pengguna').select('id, nama, email').eq('school_id', req.admin.schoolId).in('id', profileIds)
+      : { data: [], error: null };
+    if (profileError) throw profileError;
+    const profilesById = new Map((profiles || []).map((profile) => [profile.id, profile]));
+    res.json({
+      items: (feedback || []).map((item) => ({
+        id: item.id,
+        profileId: item.profile_id,
+        fullName: profilesById.get(item.profile_id)?.nama || item.profile_id,
+        email: profilesById.get(item.profile_id)?.email || '',
+        category: item.category,
+        message: item.message,
+        status: item.status,
+        createdAt: item.created_at,
+      })),
+    });
+  } catch (error) { next(error); }
+});
+
+app.patch('/api/support-feedback/:id', async (req, res, next) => {
+  try {
+    const id = cleanString(req.params.id, 64);
+    const status = cleanString(req.body?.status, 20);
+    if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(id)) {
+      return res.status(400).json({ error: 'Masukan yang dipilih tidak valid.' });
+    }
+    if (!['new', 'in_review', 'resolved'].includes(status)) {
+      return res.status(400).json({ error: 'Status tindak lanjut tidak valid.' });
+    }
+
+    const { data, error } = await supabase.from('classify_user_feedback')
+      .update({ status })
+      .eq('school_id', req.admin.schoolId)
+      .eq('id', id)
+      .select('id, status')
+      .maybeSingle();
+    if (error) throw error;
+    if (!data) return res.status(404).json({ error: 'Masukan tidak ditemukan di sekolah ini.' });
+    await writeAudit(req, 'update', 'support_feedback', id, { status });
+    res.json({ item: data });
+  } catch (error) { next(error); }
+});
+
 app.get('/api/resources/:resource', async (req, res, next) => {
   try {
     if (req.params.resource === 'presence') {
@@ -698,7 +752,20 @@ app.get('/api/resources/:resource', async (req, res, next) => {
     const collection = resourceCollections[req.params.resource];
     if (!collection) return res.status(404).json({ error: 'Jenis data tidak ditemukan.' });
     const snapshot = await schoolRef(req, collection).get();
-    res.json({ items: snapshot.docs.map(asRecord) });
+    let items = snapshot.docs.map(asRecord);
+    if (req.params.resource === 'subjects') {
+      const { data: teachers, error: teachersError } = await supabase.from('pengguna')
+        .select('id, nama')
+        .eq('school_id', req.admin.schoolId)
+        .eq('role', 'teacher');
+      if (teachersError) throw teachersError;
+      const teacherNames = new Map((teachers || []).map((teacher) => [teacher.id, teacher.nama]));
+      items = items.map((item) => ({
+        ...item,
+        teacherName: item.teacherId ? teacherNames.get(item.teacherId) || item.teacherName || '' : '',
+      }));
+    }
+    res.json({ items });
   } catch (error) { next(error); }
 });
 
@@ -1062,6 +1129,65 @@ function restoreBackupValue(value) {
 }
 
 const backupCollections = [...new Set(['members', 'classes', 'attendance', 'payments', 'events', 'auditLogs', ...Object.values(resourceCollections)])];
+const backupSupabaseTables = {
+  classify_assignment_submissions: {
+    columns: ['id', 'school_id', 'assignment_id', 'student_id', 'student_user_id', 'answer_text', 'group_name', 'group_members', 'status', 'score', 'feedback', 'submitted_at', 'graded_at', 'graded_by', 'created_at', 'updated_at'],
+    onConflict: 'school_id,assignment_id,student_id',
+  },
+  classify_announcements: {
+    columns: ['id', 'school_id', 'class_id', 'author_id', 'author_user_id', 'title', 'message', 'created_at'],
+    onConflict: 'id',
+  },
+  classify_user_feedback: {
+    columns: ['id', 'school_id', 'user_id', 'profile_id', 'category', 'message', 'status', 'created_at'],
+    onConflict: 'id',
+  },
+  classify_notifications: {
+    columns: ['id', 'school_id', 'recipient_user_id', 'assignment_id', 'title', 'message', 'created_at', 'read_at', 'notification_type', 'announcement_id'],
+    onConflict: 'id',
+  },
+  classify_learning_materials: {
+    columns: ['id', 'school_id', 'class_id', 'subject_id', 'teacher_id', 'author_user_id', 'title', 'summary', 'kind', 'original_file_name', 'content_type', 'size_bytes', 'storage_path', 'published', 'created_at', 'updated_at'],
+    onConflict: 'id',
+  },
+  classify_assignment_attachments: {
+    columns: ['id', 'school_id', 'assignment_id', 'teacher_id', 'author_user_id', 'original_file_name', 'content_type', 'size_bytes', 'storage_path', 'created_at'],
+    onConflict: 'school_id,assignment_id',
+  },
+  classify_teacher_attendance: {
+    columns: ['id', 'school_id', 'teacher_id', 'attendance_date', 'subject', 'session', 'status', 'notes', 'updated_by', 'updated_at'],
+    onConflict: 'school_id,teacher_id,attendance_date,subject,session',
+  },
+  classify_uniform_notes: {
+    columns: ['id', 'school_id', 'student_id', 'class_id', 'teacher_id', 'category', 'note', 'recorded_on', 'created_at'],
+    onConflict: 'school_id,id',
+  },
+};
+
+function getSupabaseProjectRef() {
+  const endpoint = process.env.SUPABASE_URL || process.env.VITE_SUPABASE_URL;
+  try {
+    return new URL(endpoint).host.toLowerCase();
+  } catch {
+    throw new Error('The Supabase URL is not configured for backup operations.');
+  }
+}
+
+async function readSupabaseBackupTable(table, columns, schoolId) {
+  const pageSize = 500;
+  const rows = [];
+  for (let from = 0; ; from += pageSize) {
+    const { data, error } = await supabase.from(table)
+      .select(columns.join(','))
+      .eq('school_id', schoolId)
+      .order('id', { ascending: true })
+      .range(from, from + pageSize - 1);
+    if (error) throw error;
+    rows.push(...(data || []));
+    if (rows.length > 2500) throw badRequest('File backup melebihi batas 2.500 catatan.');
+    if (!data || data.length < pageSize) return rows;
+  }
+}
 
 app.get('/api/backup', async (req, res, next) => {
   try {
@@ -1072,9 +1198,22 @@ app.get('/api/backup', async (req, res, next) => {
     const collections = Object.fromEntries(backupCollections.map((collection, index) => [
       collection, snapshots[index].docs.map((doc) => ({ id: doc.id, data: serializeBackupValue(doc.data()) })),
     ]));
+    const supabaseEntries = await Promise.all(Object.entries(backupSupabaseTables).map(async ([table, config]) => [
+      table,
+      await readSupabaseBackupTable(table, config.columns, req.admin.schoolId),
+    ]));
+    const supabaseRecords = Object.fromEntries(supabaseEntries);
+    const totalRecords = Object.values(collections).reduce((total, entries) => total + entries.length, 0)
+      + Object.values(supabaseRecords).reduce((total, entries) => total + entries.length, 0);
+    if (totalRecords > 2500) throw badRequest('File backup melebihi batas 2.500 catatan.');
     res.json({
-      format: 'classify-school-backup', version: 1, exportedAt: new Date().toISOString(),
-      school: serializeBackupValue(schoolSnapshot.data() || {}), collections,
+      format: 'classify-school-backup', version: 2, exportedAt: new Date().toISOString(),
+      schoolId: req.admin.schoolId,
+      supabaseProjectRef: getSupabaseProjectRef(),
+      school: serializeBackupValue(schoolSnapshot.data() || {}),
+      collections,
+      supabaseRecords,
+      storageBlobsIncluded: false,
     });
   } catch (error) { next(error); }
 });
@@ -1082,8 +1221,11 @@ app.get('/api/backup', async (req, res, next) => {
 app.post('/api/backup/restore', async (req, res, next) => {
   try {
     const backup = req.body;
-    if (backup?.format !== 'classify-school-backup' || backup?.version !== 1 || !backup.collections || typeof backup.collections !== 'object') {
+    if (backup?.format !== 'classify-school-backup' || ![1, 2].includes(backup?.version) || !backup.collections || typeof backup.collections !== 'object') {
       throw badRequest('Pilih file backup Classify yang valid.');
+    }
+    if (backup.version === 2 && (backup.schoolId !== req.admin.schoolId || backup.supabaseProjectRef !== getSupabaseProjectRef())) {
+      throw badRequest('File backup harus berasal dari sekolah dan proyek Supabase yang sama.');
     }
     const documents = [];
     for (const collection of backupCollections) {
@@ -1096,7 +1238,28 @@ app.post('/api/backup/restore', async (req, res, next) => {
         documents.push({ collection, id, data: restoreBackupValue(entry.data) });
       }
     }
-    if (documents.length > 2500) throw badRequest('File backup melebihi batas 2.500 catatan.');
+    const supabaseRecords = [];
+    if (backup.version === 2) {
+      if (!backup.supabaseRecords || typeof backup.supabaseRecords !== 'object' || Array.isArray(backup.supabaseRecords)) {
+        throw badRequest('Struktur data Supabase pada file backup tidak valid.');
+      }
+      for (const [table, config] of Object.entries(backupSupabaseTables)) {
+        const entries = backup.supabaseRecords[table] || [];
+        if (!Array.isArray(entries)) throw badRequest('Struktur data Supabase pada file backup tidak valid.');
+        for (const entry of entries) {
+          if (!entry || typeof entry !== 'object' || Array.isArray(entry) || entry.school_id !== req.admin.schoolId) {
+            throw badRequest('Catatan pada file backup tidak cocok dengan sekolah ini.');
+          }
+          const row = Object.fromEntries(config.columns
+            .filter((column) => Object.hasOwn(entry, column))
+            .map((column) => [column, entry[column]]));
+          if (typeof row.id !== 'string' || !row.id.trim()) throw badRequest('ID data pada file backup tidak valid.');
+          row.school_id = req.admin.schoolId;
+          supabaseRecords.push({ table, row, onConflict: config.onConflict });
+        }
+      }
+    }
+    if (documents.length + supabaseRecords.length > 2500) throw badRequest('File backup melebihi batas 2.500 catatan.');
     const schoolFields = ['name', 'city', 'academicYear', 'semester', 'schoolDays', 'startTime', 'endTime', 'breakStart', 'breakEnd', 'recessPeriods'];
     const rawSchoolPatch = Object.fromEntries(schoolFields.filter((field) => Object.hasOwn(backup.school || {}, field)).map((field) => [field, backup.school[field]]));
     const schoolPatch = Object.keys(rawSchoolPatch).length ? normalizeSchoolSettings(rawSchoolPatch) : {};
@@ -1110,8 +1273,21 @@ app.post('/api/backup/restore', async (req, res, next) => {
     if (Object.keys(schoolPatch).length) {
       await db.collection('schools').doc(req.admin.schoolId).set({ ...schoolPatch, updatedAt: FieldValue.serverTimestamp() }, { merge: true });
     }
-    await writeAudit(req, 'restore', 'backup', 'restore', { recordCount: documents.length });
-    res.json({ restored: documents.length, schoolSettingsRestored: Object.keys(schoolPatch).length > 0 });
+    const groups = new Map();
+    for (const record of supabaseRecords) {
+      const key = `${record.table}\u0000${record.onConflict}`;
+      if (!groups.has(key)) groups.set(key, { table: record.table, onConflict: record.onConflict, rows: [] });
+      groups.get(key).rows.push(record.row);
+    }
+    for (const { table, onConflict, rows } of groups.values()) {
+      for (let offset = 0; offset < rows.length; offset += 250) {
+        const { error } = await supabase.from(table).upsert(rows.slice(offset, offset + 250), { onConflict });
+        if (error) throw error;
+      }
+    }
+    const restored = documents.length + supabaseRecords.length;
+    await writeAudit(req, 'restore', 'backup', 'restore', { recordCount: restored, supabaseRecordCount: supabaseRecords.length });
+    res.json({ restored, supabaseRecordsRestored: supabaseRecords.length, schoolSettingsRestored: Object.keys(schoolPatch).length > 0 });
   } catch (error) { next(error); }
 });
 

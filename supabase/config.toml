@@ -1,0 +1,4 @@
+project_id = "dfgtgyzuxzbfctnuirnx"
+
+[functions.classify-push-notification]
+verify_jwt = false

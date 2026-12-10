@@ -1,6 +1,7 @@
+import { randomBytes } from 'node:crypto';
+
 const getBase = () => (process.env.SUPABASE_URL || '').replace(/\/$/, '');
 const getSecret = () => process.env.SUPABASE_SECRET_KEY || process.env.SUPABASE_SERVICE_ROLE_KEY || '';
-const defaultUserPassword = process.env.SUPABASE_DEFAULT_PASSWORD || '12345678';
 
 function requireConfig() {
   if (!getBase() || !getSecret()) throw new Error('Set SUPABASE_URL and SUPABASE_SECRET_KEY before using the Supabase API.');
@@ -47,7 +48,7 @@ export const supabaseAuth = {
         method: 'POST',
         body: {
           email,
-          password: defaultUserPassword,
+          password: randomBytes(48).toString('base64url'),
           email_confirm: true,
           user_metadata: { full_name: displayName },
           app_metadata: { provider: 'email', providers: ['email'], role, schoolId },

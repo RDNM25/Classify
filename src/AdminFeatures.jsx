@@ -22,6 +22,7 @@ const administrationTabs = [
     ['extracurricular', 'Ekstrakurikuler'],
     ['holidays', 'Hari libur'],
     ['announcements', 'Pengumuman'],
+    ['support-feedback', 'Masukan pengguna'],
 ];
 
 const resourceConfig = {
@@ -157,7 +158,7 @@ function ClassRoster({ roster, onViewStudent }) {
     return <div className="class-roster"><strong>Daftar siswa</strong>{roster.length ? <ul>{visibleRoster.map((student) => <li key={student.id}><button type="button" className="student-roster-profile" aria-label={`Lihat profil ${student.fullName}`} onClick={() => onViewStudent(student)}>{student.fullName}</button><small>{student.nis || 'NIS belum diisi'}</small></li>)}</ul> : <p>Belum ada siswa pada kelas ini.</p>}{roster.length > 5 && <button className="roster-toggle" type="button" aria-expanded={expanded} onClick={() => setExpanded((current) => !current)}>{expanded ? 'Tampilkan lebih sedikit' : `Lihat semua ${roster.length} siswa`}</button>}</div>;
 }
 
-export function ManagementWorkspace({ variant, data, loading, onAdd, onEdit, school, onSaveSchool, onRefreshViolations }) {
+export function ManagementWorkspace({ variant, data, loading, onAdd, onEdit, school, onSaveSchool, onRefreshViolations, onRefreshFeedback, onUpdateFeedback }) {
     const tabs = variant === 'academic' ? academicTabs : administrationTabs;
     const [activeTab, setActiveTab] = useState(tabs[0][0]);
     useEffect(() => setActiveTab(tabs[0][0]), [variant]);
@@ -169,7 +170,7 @@ export function ManagementWorkspace({ variant, data, loading, onAdd, onEdit, sch
 
     return <div className="management-workspace">
         <UiloraSegmented className="module-tabs" ariaLabel={variant === 'academic' ? 'Bagian akademik' : 'Bagian administrasi'} value={activeTab} onChange={setActiveTab} options={tabs.map(([key, label]) => ({ value: key, label }))} />
-        {activeTab === 'uniform-violations' ? <UniformViolationTable rows={data.uniformViolations || []} loading={loading} onRefresh={onRefreshViolations} /> : activeTab === 'school' ? <SchoolSettingsForm school={school} onSave={onSaveSchool} /> : <ResourceTable
+        {activeTab === 'support-feedback' ? <SupportFeedbackTable rows={data.supportFeedback || []} loading={loading} onRefresh={onRefreshFeedback} onUpdate={onUpdateFeedback} /> : activeTab === 'uniform-violations' ? <UniformViolationTable rows={data.uniformViolations || []} loading={loading} onRefresh={onRefreshViolations} /> : activeTab === 'school' ? <SchoolSettingsForm school={school} onSave={onSaveSchool} /> : <ResourceTable
             resource={activeTab === 'extracurricular' || activeTab === 'holidays' || activeTab === 'announcements' ? 'events' : activeTab}
             category={category}
             rows={rows}
@@ -182,6 +183,80 @@ export function ManagementWorkspace({ variant, data, loading, onAdd, onEdit, sch
             onEdit={onEdit}
         />}
     </div>;
+}
+
+function SupportFeedbackTable({ rows, loading, onRefresh, onUpdate }) {
+    const [refreshing, setRefreshing] = useState(false);
+    const [savingId, setSavingId] = useState('');
+    const [refreshError, setRefreshError] = useState('');
+    const [saveError, setSaveError] = useState('');
+    const [drafts, setDrafts] = useState({});
+
+    const refresh = async () => {
+        if (!onRefresh || refreshing) return;
+        setRefreshing(true);
+        setRefreshError('');
+        try { await onRefresh(); } catch (error) { setRefreshError(error.message || 'Masukan belum dapat dimuat.'); }
+        finally { setRefreshing(false); }
+    };
+
+    useEffect(() => {
+        if (!rows.length && onRefresh) void refresh();
+    }, []);
+
+    const updateStatus = async (item) => {
+        const status = drafts[item.id] || item.status;
+        if (!onUpdate || status === item.status) return;
+        setSavingId(item.id);
+        setSaveError('');
+        try {
+            await onUpdate(item.id, status);
+            setDrafts((current) => {
+                const next = { ...current };
+                delete next[item.id];
+                return next;
+            });
+        } catch (error) {
+            setSaveError(error.message || 'Status masukan belum dapat disimpan.');
+        } finally {
+            setSavingId('');
+        }
+    };
+
+    const statusLabels = { new: 'Baru', in_review: 'Ditinjau', resolved: 'Selesai' };
+    return <section className="panel resource-panel support-feedback-panel">
+        <div className="section-toolbar">
+            <div><h2>Masukan pengguna</h2><p>Tinjau masukan yang dikirim guru dan siswa dari aplikasi Classify.</p></div>
+            <button type="button" className="button button-soft" onClick={() => void refresh()} disabled={loading || refreshing} aria-label="Muat ulang masukan">
+                <RefreshCw size={15} className={refreshing ? 'is-spinning' : ''} />{refreshing ? 'Memuat…' : 'Muat ulang'}
+            </button>
+        </div>
+        {refreshError && <p className="uniform-violations-error" role="alert">{refreshError}</p>}
+        {saveError && <p className="uniform-violations-error" role="alert">{saveError}</p>}
+        <div className="table-wrap resource-table-wrap" role="region" aria-label="Daftar masukan pengguna" tabIndex={0}>
+            <table className="resource-table" aria-busy={loading || refreshing}>
+                <caption className="sr-only">Masukan pengguna</caption>
+                <thead><tr><th scope="col">Tanggal</th><th scope="col">Pengguna</th><th scope="col">Kategori</th><th scope="col">Pesan</th><th scope="col">Status</th><th scope="col">Tindakan</th></tr></thead>
+                <tbody>
+                    {rows.map((item) => (
+                        <tr key={item.id}>
+                            <td>{item.createdAt ? new Date(item.createdAt).toLocaleString('id-ID') : '—'}</td>
+                            <td><strong>{item.fullName}</strong>{item.email && <small>{item.email}</small>}</td>
+                            <td>{item.category}</td>
+                            <td className="feedback-message-cell">{item.message}</td>
+                            <td>
+                                <select aria-label={'Status masukan dari ' + item.fullName} value={drafts[item.id] || item.status} onChange={(event) => setDrafts((current) => ({ ...current, [item.id]: event.target.value }))}>
+                                    {Object.entries(statusLabels).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+                                </select>
+                            </td>
+                            <td><button type="button" className="button button-soft" onClick={() => void updateStatus(item)} disabled={savingId === item.id || (drafts[item.id] || item.status) === item.status}>{savingId === item.id ? 'Menyimpan…' : 'Simpan'}</button></td>
+                        </tr>
+                    ))}
+                    {!rows.length && <tr><td colSpan={6} className="empty-cell">{loading || refreshing ? <LoadingStatus>Memuat masukan…</LoadingStatus> : 'Belum ada masukan pengguna.'}</td></tr>}
+                </tbody>
+            </table>
+        </div>
+    </section>;
 }
 
 function UniformViolationTable({ rows, loading, onRefresh }) {
@@ -287,9 +362,9 @@ export function BackupPanel({ onBackup, onRestore }) {
         try { if (await onRestore(file)) setFile(null); } finally { setBusy(false); }
     };
     return <section className="panel backup-panel"><div className="section-toolbar"><div><h2>Cadangkan dan pulihkan data</h2><p>Unduh salinan data sekolah atau gabungkan kembali file backup Classify.</p></div><Download size={19} /></div>
-        <div className="backup-actions"><div><strong>Cadangkan sekarang</strong><p>File JSON berisi profil sekolah dan catatan admin yang tersimpan.</p><button className="button button-soft" onClick={onBackup}><Download size={15} />Unduh backup</button></div>
-            <div><strong>Pulihkan dari file</strong><p>Pemulihan menggabungkan atau memperbarui catatan berdasarkan ID.</p><label className="file-input-label"><FileUp size={15} />{file?.name || 'Pilih file backup'}<input type="file" accept="application/json,.json" onChange={(event) => setFile(event.target.files?.[0] || null)} /></label><button className="button button-primary" onClick={restore} disabled={!file || busy}>{busy ? 'Memulihkan…' : 'Pulihkan data'}<ArrowRight size={15} /></button></div></div>
-        <p className="backup-note"><Clock3 size={14} />Pulihkan data tidak menghapus catatan yang tidak ada di dalam file backup.</p>
+        <div className="backup-actions"><div><strong>Cadangkan sekarang</strong><p>File JSON berisi profil sekolah, catatan admin, dan data bersama guru serta siswa.</p><button className="button button-soft" onClick={onBackup}><Download size={15} />Unduh backup</button></div>
+            <div><strong>Pulihkan dari file</strong><p>Pemulihan menerima backup dari sekolah dan proyek Supabase yang sama, lalu menggabungkan catatan berdasarkan ID.</p><label className="file-input-label"><FileUp size={15} />{file?.name || 'Pilih file backup'}<input type="file" accept="application/json,.json" onChange={(event) => setFile(event.target.files?.[0] || null)} /></label><button className="button button-primary" onClick={restore} disabled={!file || busy}>{busy ? 'Memulihkan…' : 'Pulihkan data'}<ArrowRight size={15} /></button></div></div>
+        <p className="backup-note"><Clock3 size={14} />Berkas JSON tidak memuat file materi atau lampiran tugas; file tersebut tetap berada di Supabase Storage. Pemulihan tidak menghapus catatan yang tidak ada di dalam file.</p>
     </section>;
 }
 
