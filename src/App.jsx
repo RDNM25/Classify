@@ -7,7 +7,7 @@ import { motion, useMotionValue, useReducedMotion, useSpring } from 'motion/reac
 import {
     ArrowDownLeft, ArrowDownRight, ArrowLeft, ArrowRight, BookOpen, CalendarDays, Check, ClipboardCheck,
     ChevronDown, ChevronLeft, ChevronRight, Clock3, ClipboardList, Download,
-    LayoutDashboard, LogOut, Menu, Monitor, Moon,
+    Eye, EyeOff, LayoutDashboard, LogOut, Menu, Monitor, Moon,
     PanelLeftClose, PanelLeftOpen, Plus, RefreshCw, Search, Settings2, ShieldCheck, Sun, Users, Wallet, X,
 } from 'lucide-react';
 import { auth, onAuthStateChanged, requestPasswordReset, signInWithEmailAndPassword, signOut, updatePassword } from './lib/supabaseClient';
@@ -726,14 +726,14 @@ function LoginScreen({ screen, email, setEmail, password, setPassword, onSubmit,
                     </>}
                     {screen === 'login' && <>
                         <label htmlFor="login-password">Kata sandi</label>
-                        <input id="login-password" autoComplete="current-password" type="password" value={password} onChange={(event) => setPassword(event.target.value)} required />
+                        <PasswordInput id="login-password" autoComplete="current-password" value={password} onChange={(event) => setPassword(event.target.value)} required />
                         <button className="login-text-button" type="button" onClick={() => onScreenChange('forgot')}>Lupa kata sandi?</button>
                     </>}
                     {screen === 'recovery' && <>
                         <label htmlFor="new-password">Kata sandi baru</label>
-                        <input id="new-password" autoComplete="new-password" type="password" value={newPassword} onChange={(event) => setNewPassword(event.target.value)} minLength={8} required />
+                        <PasswordInput id="new-password" autoComplete="new-password" value={newPassword} onChange={(event) => setNewPassword(event.target.value)} minLength={8} required />
                         <label htmlFor="confirm-password">Ulangi kata sandi baru</label>
-                        <input id="confirm-password" autoComplete="new-password" type="password" value={confirmPassword} onChange={(event) => setConfirmPassword(event.target.value)} minLength={8} required />
+                        <PasswordInput id="confirm-password" autoComplete="new-password" value={confirmPassword} onChange={(event) => setConfirmPassword(event.target.value)} minLength={8} required />
                     </>}
                     {(error || passwordError) && <p className="form-error" role="alert">{passwordError || error}</p>}
                     {notice && <p className="form-success" role="status">{notice}</p>}
@@ -744,6 +744,18 @@ function LoginScreen({ screen, email, setEmail, password, setPassword, onSubmit,
             </section>
         </div>
     </main>;
+}
+
+function PasswordInput(props) {
+    const [visible, setVisible] = useState(false);
+    const toggleLabel = visible ? 'Sembunyikan kata sandi' : 'Tampilkan kata sandi';
+
+    return <div className="login-password-control">
+        <input {...props} type={visible ? 'text' : 'password'} />
+        <button className="login-password-toggle" type="button" aria-label={toggleLabel} title={toggleLabel} onClick={() => setVisible((current) => !current)}>
+            {visible ? <EyeOff size={18} aria-hidden="true" /> : <Eye size={18} aria-hidden="true" />}
+        </button>
+    </div>;
 }
 
 function ClassifyMark() {

@@ -547,6 +547,10 @@ dialog::backdrop { overflow: hidden; overscroll-behavior: contain; }
 .login-form input { width: 100%; min-height: 52px; height: auto; padding: 12px 15px; margin: 0 0 5px; border: 1px solid var(--line); border-radius: 13px; outline: 0; color: var(--text-strong); background: var(--surface-raised); font-size: max(1rem, 15px); transition: border-color 160ms ease, box-shadow 160ms ease, background-color 160ms ease; }
 .login-form input:hover { border-color: color-mix(in srgb, var(--plum) 42%, var(--line)); }
 .login-form input:focus { border-color: var(--focus); box-shadow: 0 0 0 4px color-mix(in srgb, var(--focus) 18%, transparent); }
+.login-password-control { position: relative; width: 100%; margin: 0 0 5px; }
+.login-password-control input { padding-inline-end: 58px; margin: 0; }
+.login-password-toggle { position: absolute; top: 50%; right: 8px; display: grid; place-items: center; width: 36px; height: 36px; padding: 0; transform: translateY(-50%); border: 0; border-radius: 9px; color: var(--text-muted); background: transparent; transition: color .16s ease, background .16s ease; }
+.login-password-toggle:hover { color: var(--text-strong); background: var(--surface-soft); }
 .login-submit { width: 100%; min-height: 52px; margin-top: 8px; border-radius: 14px; }
 .login-submit > svg { margin-left: auto; }
 .form-error, .form-success { margin: 0 0 2px; font-size: 13px; line-height: 1.5; }
@@ -1750,6 +1754,7 @@ select:not([multiple]):not([size]).member-class-select {
 .login-layout .login-form { gap: 10px; margin-top: 0; }
 .login-layout .login-form label { font-size: 13px; }
 .login-layout .login-form input { min-height: 52px; padding: 12px 15px; margin: 0 0 5px; border-radius: 13px; font-size: max(1rem, 15px); }
+.login-layout .login-form .login-password-control input { padding-inline-end: 58px; margin: 0; }
 .login-layout .login-copy h1 { font-size: clamp(34px, 4.2vw, 58px); }
 .login-layout .login-copy p { font-size: clamp(14px, 1.25vw, 16px); }
 .login-layout .login-submit { min-height: 52px; }
