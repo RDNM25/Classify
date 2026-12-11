@@ -56,7 +56,7 @@ const resourceConfig = {
     },
 };
 
-export function ClassManagementView({ rows, students, loading, onEdit, onManageStudents, onViewStats, onViewStudent }) {
+export function ClassManagementView({ rows, students, loading, onEdit, onViewStats, onViewStudent }) {
     const assignedCount = students.filter((student) => student.status !== 'inactive' && student.classId).length;
     return <div className="classes-view">
         <div className="class-summary-row"><div><span className="class-summary-number">{rows.length}</span><span>kelas terdaftar</span></div><p>{assignedCount} siswa telah ditempatkan dalam kelas.</p></div>
@@ -68,7 +68,6 @@ export function ClassManagementView({ rows, students, loading, onEdit, onManageS
                 <div className="class-card-info"><span><Users size={15} />{roster.length} siswa aktif</span><span>{item.homeroomTeacher || 'Wali kelas belum ditentukan'}</span></div>
                 <ClassRoster roster={roster} onViewStudent={onViewStudent} />
                 <div className="class-card-actions">
-                    <button type="button" className="class-assign-link" onClick={onManageStudents}>Kelola penempatan siswa <ArrowRight size={14} /></button>
                     <button type="button" className="class-assign-link class-stats-action" onClick={() => onViewStats(item)}><span><BarChart3 size={15} />Lihat statistik kelas</span><ArrowRight size={14} /></button>
                 </div>
             </article>;
