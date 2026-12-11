@@ -7,7 +7,7 @@ The attached teacher, student, and admin specifications define product requireme
 ## Shared Supabase system
 
 - [x] The web admin, desktop teacher app, and mobile student app resolve to the same Supabase project host: `dfgtgyzuxzbfctnuirnx.supabase.co`.
-- [x] All 46 source SQL migration files are synchronized byte-for-byte across all three project copies.
+- [x] All 46 source SQL migrations have identical content across the three project copies after normalizing Windows CRLF versus LF line endings.
 - [x] The push Edge Function source and Supabase README are identical in all three projects.
 - [x] The push function deployment config is synchronized in all three projects. The function disables the platform JWT gate because its `withSupabase({ auth: "secret" })` wrapper validates the Supabase secret API key itself.
 - [x] Supabase Auth identities are linked to school profiles, and the new teacher/student RPCs enforce role, school, class, and assignment checks.
