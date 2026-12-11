@@ -72,7 +72,7 @@ app.use((req, _res, next) => {
     rewrittenUrl.searchParams.delete('__classify_member_action');
   }
 
-  const apiResource = rewrittenUrl.pathname.match(/^\/api\/(members|classes|attendance|payments|events)$/)?.[1];
+  const apiResource = rewrittenUrl.pathname.match(/^\/api\/(members|classes|attendance|payments|events|calendar-notes)$/)?.[1];
   const recordId = rewrittenUrl.searchParams.get('__classify_record_id');
   if (apiResource && recordId && !recordId.includes('/')) {
     rewrittenUrl.pathname = `/api/${apiResource}/${encodeURIComponent(recordId)}`;
@@ -1011,6 +1011,103 @@ app.get('/api/events', async (req, res, next) => {
   try {
     const snap = await schoolRef(req, 'events').orderBy('startsAt', 'asc').get();
     res.json({ events: snap.docs.map(asRecord) });
+  } catch (error) { next(error); }
+});
+
+const calendarNoteColors = new Set(['yellow', 'mint', 'blue', 'pink']);
+const calendarNoteFields = 'id,note_date,content,color,created_by,created_at,updated_at';
+const asCalendarNote = (row) => ({
+  id: row.id,
+  date: row.note_date,
+  content: row.content,
+  color: row.color,
+  createdBy: row.created_by,
+  createdAt: row.created_at,
+  updatedAt: row.updated_at,
+});
+const validCalendarDate = (value) => {
+  if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
+  const date = new Date(`${value}T00:00:00.000Z`);
+  return Number.isFinite(date.valueOf()) && date.toISOString().slice(0, 10) === value;
+};
+
+app.get('/api/calendar-notes', async (req, res, next) => {
+  const from = req.query.from;
+  const to = req.query.to;
+  if (!validCalendarDate(from) || !validCalendarDate(to) || from > to) {
+    return res.status(400).json({ error: 'Rentang tanggal catatan kalender tidak valid.' });
+  }
+  const rangeDays = (Date.parse(`${to}T00:00:00.000Z`) - Date.parse(`${from}T00:00:00.000Z`)) / 86400000;
+  if (rangeDays > 90) return res.status(400).json({ error: 'Rentang catatan kalender maksimal 90 hari.' });
+  try {
+    const { data, error } = await supabase.from('calendar_notes')
+      .select(calendarNoteFields)
+      .eq('school_id', req.admin.schoolId)
+      .gte('note_date', from)
+      .lte('note_date', to)
+      .order('note_date', { ascending: true })
+      .order('created_at', { ascending: true });
+    if (error) throw error;
+    res.json({ notes: (data || []).map(asCalendarNote) });
+  } catch (error) { next(error); }
+});
+
+app.post('/api/calendar-notes', async (req, res, next) => {
+  const date = req.body.date;
+  const content = cleanString(req.body.content, 500);
+  const color = cleanString(req.body.color, 20);
+  if (!validCalendarDate(date) || !content || !calendarNoteColors.has(color)) {
+    return res.status(400).json({ error: 'Tanggal, isi, atau warna catatan tidak valid.' });
+  }
+  try {
+    const { data, error } = await supabase.from('calendar_notes').insert({
+      school_id: req.admin.schoolId,
+      note_date: date,
+      content,
+      color,
+      created_by: req.admin.uid,
+    }).select(calendarNoteFields).single();
+    if (error) throw error;
+    await writeAudit(req, 'create', 'calendar-note', data.id, { date });
+    res.status(201).json({ note: asCalendarNote(data) });
+  } catch (error) { next(error); }
+});
+
+app.patch('/api/calendar-notes/:id', async (req, res, next) => {
+  const id = cleanString(req.params.id, 120);
+  const date = req.body.date;
+  const content = cleanString(req.body.content, 500);
+  const color = cleanString(req.body.color, 20);
+  if (!id || !validCalendarDate(date) || !content || !calendarNoteColors.has(color)) {
+    return res.status(400).json({ error: 'Tanggal, isi, atau warna catatan tidak valid.' });
+  }
+  try {
+    const { data, error } = await supabase.from('calendar_notes').update({
+      note_date: date,
+      content,
+      color,
+      updated_at: new Date().toISOString(),
+    }).eq('school_id', req.admin.schoolId).eq('id', id).select(calendarNoteFields).maybeSingle();
+    if (error) throw error;
+    if (!data) return res.status(404).json({ error: 'Catatan kalender tidak ditemukan.' });
+    await writeAudit(req, 'update', 'calendar-note', id, { date });
+    res.json({ note: asCalendarNote(data) });
+  } catch (error) { next(error); }
+});
+
+app.delete('/api/calendar-notes/:id', async (req, res, next) => {
+  const id = cleanString(req.params.id, 120);
+  if (!id) return res.status(400).json({ error: 'Catatan kalender tidak valid.' });
+  try {
+    const { data, error } = await supabase.from('calendar_notes').delete()
+      .eq('school_id', req.admin.schoolId)
+      .eq('id', id)
+      .select('id')
+      .maybeSingle();
+    if (error) throw error;
+    if (!data) return res.status(404).json({ error: 'Catatan kalender tidak ditemukan.' });
+    await writeAudit(req, 'delete', 'calendar-note', id);
+    res.status(204).end();
   } catch (error) { next(error); }
 });
 
