@@ -132,7 +132,7 @@ button:disabled { cursor: not-allowed; }
 .avatar-user { color: #fff; background: #957c9d; }
 
 .main-area { min-width: 0; }
-.topbar { position: sticky; top: 0; z-index: 10; display: flex; align-items: center; justify-content: space-between; height: 70px; padding: 0 clamp(21px, 3.2vw, 47px); border-bottom: 1px solid var(--line); background: color-mix(in srgb, var(--surface) 93%, transparent); backdrop-filter: blur(12px); }
+.topbar { position: sticky; top: 0; z-index: 10; display: flex; align-items: center; justify-content: space-between; height: 70px; padding: 0 clamp(21px, 3.2vw, 47px); border-bottom: 1px solid var(--line); background: color-mix(in srgb, var(--surface) 93%, transparent); box-shadow: none; backdrop-filter: blur(12px); }
 .topbar.is-scrolled { box-shadow: 0 12px 28px rgb(0 0 0 / 18%); }
 .topbar-start, .breadcrumbs { display: flex; align-items: center; }
 .breadcrumbs { gap: 9px; color: var(--text-muted); font-size: 11px; }

@@ -105,7 +105,10 @@ function App() {
         if (!user || reduceMotion) return undefined;
         const lenis = new Lenis({ duration: 1.05, allowNestedScroll: true, autoRaf: false });
         lenisRef.current = lenis;
-        const onScroll = () => ScrollTrigger.update();
+        const onScroll = (event) => {
+            ScrollTrigger.update();
+            topbarRef.current?.classList.toggle('is-scrolled', (event?.scroll ?? window.scrollY) > 1);
+        };
         const tick = (time) => lenis.raf(time * 1000);
         lenis.on('scroll', onScroll);
         gsap.ticker.add(tick);
@@ -133,7 +136,10 @@ function App() {
         const updateShadow = () => topbar.classList.toggle('is-scrolled', window.scrollY > 1);
         updateShadow();
         window.addEventListener('scroll', updateShadow, { passive: true });
-        return () => window.removeEventListener('scroll', updateShadow);
+        return () => {
+            window.removeEventListener('scroll', updateShadow);
+            topbar.classList.remove('is-scrolled');
+        };
     }, [user]);
 
     useEffect(() => {
@@ -292,6 +298,7 @@ function App() {
     const currentDescription = pageMeta[activePage]?.description || '';
 
     const resetPageScroll = () => {
+        topbarRef.current?.classList.remove('is-scrolled');
         if (lenisRef.current) {
             lenisRef.current.scrollTo(0, { immediate: true });
             return;
