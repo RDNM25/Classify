@@ -121,11 +121,20 @@ function App() {
         if (!user || !topbarRef.current || reduceMotion) return undefined;
         const context = gsap.context(() => {
             gsap.fromTo(topbarRef.current,
-                { borderTopLeftRadius: 24, borderTopRightRadius: 24, boxShadow: '0 0 0 rgb(0 0 0 / 0)' },
-                { borderTopLeftRadius: 0, borderTopRightRadius: 0, boxShadow: '0 12px 28px rgb(0 0 0 / 18%)', ease: 'none', scrollTrigger: { trigger: document.documentElement, start: 'top top', end: '+=100', scrub: 0.5 } });
+                { borderTopLeftRadius: 24, borderTopRightRadius: 24 },
+                { borderTopLeftRadius: 0, borderTopRightRadius: 0, ease: 'none', scrollTrigger: { trigger: document.documentElement, start: 'top top', end: '+=100', scrub: 0.5 } });
         });
         return () => context.revert();
     }, [user, reduceMotion]);
+
+    useEffect(() => {
+        if (!user || !topbarRef.current) return undefined;
+        const topbar = topbarRef.current;
+        const updateShadow = () => topbar.classList.toggle('is-scrolled', window.scrollY > 1);
+        updateShadow();
+        window.addEventListener('scroll', updateShadow, { passive: true });
+        return () => window.removeEventListener('scroll', updateShadow);
+    }, [user]);
 
     useEffect(() => {
         const media = window.matchMedia?.('(prefers-color-scheme: dark)');
