@@ -1483,6 +1483,9 @@ table td strong { color: var(--text-strong); }
   .account-row:hover { color: var(--text-strong); border-top-color: color-mix(in srgb, var(--plum) 28%, var(--line)); background: var(--surface-muted); }
   .account-row:hover > svg { color: var(--plum-strong); }
 }
+@media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
+  .sidebar .nav-link:hover:not(:disabled) { transform: translateX(-2px); }
+}
 
 @media (max-width: 1200px) {
   .app-shell { --sidebar-column: 264px; }
