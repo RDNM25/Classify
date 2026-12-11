@@ -1513,6 +1513,7 @@ table td strong { color: var(--text-strong); }
 }
 
 @media (prefers-reduced-motion: no-preference) {
+  .topbar { transition: box-shadow 180ms ease; }
   .page-heading-row h1 { width: fit-content; view-transition-name: classify-page-title; }
   .workspace-view { view-transition-name: classify-workspace; }
   ::view-transition-group(classify-page-title) { animation-duration: 260ms; animation-timing-function: cubic-bezier(.16, 1, .3, 1); }
