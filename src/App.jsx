@@ -612,7 +612,6 @@ function App() {
                         <button ref={mobileMenuButtonRef} type="button" className="icon-button mobile-menu" aria-label="Buka navigasi" aria-controls="classify-sidebar" aria-expanded={mobileNavOpen} onClick={() => setMobileNavOpen(true)}><Menu size={20} aria-hidden="true" /></button>
                         <motion.div key={activePage} className="breadcrumbs" initial={reduceMotion ? false : { opacity: 0.55, y: 4 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: reduceMotion ? 0 : 0.25, ease: 'easeOut' }}><span>Portal sekolah</span><ChevronRight size={14} /><strong>{currentTitle}</strong></motion.div>
                     </div>
-                    <button type="button" className="button button-soft topbar-placement-action" aria-label="Kelola penempatan kelas" title="Kelola penempatan kelas" onClick={() => { setSearchQuery(''); navigateTo('members'); }}><Users size={17} aria-hidden="true" /><span className="topbar-placement-label">Kelola penempatan kelas</span></button>
                 </header>
 
                 <div className="page-content">
@@ -623,6 +622,7 @@ function App() {
                         </div>
                         {activePage !== 'settings' && <div className="heading-actions">
                             <span className="date-chip"><CalendarDays size={16} />{formatDate()}</span>
+                            {activePage === 'classes' && <button type="button" className="button button-soft" onClick={() => { setSearchQuery(''); navigateTo('members'); }}><Users size={17} aria-hidden="true" />Kelola penempatan kelas</button>}
                             {['members', 'classes', 'attendance', 'payments'].includes(activePage) && <button className="button button-primary" onClick={() => openDialog(pageToDialog(activePage), null, activePage === 'attendance' ? { memberType: attendanceMemberType, date: attendanceSelectedDate } : {})}><Plus size={17} />{getAddLabel(activePage)}</button>}
                         </div>}
                     </div>
