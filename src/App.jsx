@@ -635,7 +635,7 @@ function App() {
                         {activePage === 'members' && <MembersView rows={pageData.members || []} classes={pageData.classes || []} loading={loading} query={searchQuery} setQuery={setSearchQuery} onEdit={(record) => openDialog('member', record)} onToggleStatus={toggleMemberStatus} onCreateAccess={createMemberAccess} onViewProfile={setStudentProfile} />}
                         {activePage === 'classes' && <ClassManagementView rows={pageData.classes || []} students={pageData.students || []} loading={loading} onEdit={(record) => openDialog('class', record)} onManageStudents={() => { setSearchQuery(''); navigateTo('members'); }} onViewStats={openClassStats} onViewStudent={setStudentProfile} />}
                         {activePage === 'attendance' && <AttendanceView rows={pageData.attendance || []} students={pageData.students || []} teachers={pageData.teachers || []} classes={pageData.classes || []} memberType={attendanceMemberType} onMemberTypeChange={setAttendanceMemberType} selectedDate={attendanceSelectedDate} onDateChange={setAttendanceSelectedDate} loading={loading} onRecord={() => openDialog('attendance', null, { memberType: attendanceMemberType, date: attendanceSelectedDate })} onEdit={(record) => openDialog('attendance', record)} />}
-                        {activePage === 'payments' && <PaymentsView rows={pageData.payments || []} classes={pageData.classes || []} loading={loading} onEdit={(record) => openDialog('payment', record)} />}
+                        {activePage === 'payments' && <PaymentsView rows={pageData.payments || []} students={pageData.students || []} classes={pageData.classes || []} loading={loading} onEdit={(record) => openDialog('payment', record)} />}
                         {activePage === 'events' && <ManagementWorkspace variant="academic" data={pageData} loading={loading} school={school} onAdd={openDialog} onEdit={(type, record) => openDialog(type, record)} onSaveSchool={saveSchoolSettings} />}
                         {activePage === 'admin' && <ManagementWorkspace variant="admin" data={pageData} loading={loading} school={school} onAdd={openDialog} onEdit={(type, record) => openDialog(type, record)} onSaveSchool={saveSchoolSettings} onRefreshViolations={async () => { const result = await apiRequest('/resources/uniform-violations'); setPageData((data) => ({ ...data, uniformViolations: result.items })); }} onRefreshFeedback={async () => { const result = await apiRequest('/support-feedback'); setPageData((data) => ({ ...data, supportFeedback: result.items })); }} onUpdateFeedback={async (id, status) => { const result = await apiRequest('/support-feedback/' + id, { method: 'PATCH', body: JSON.stringify({ status }) }); setPageData((data) => ({ ...data, supportFeedback: (data.supportFeedback || []).map((item) => item.id === id ? { ...item, ...result.item } : item) })); }} />}
                         {activePage === 'reports' && <ReportsView members={pageData.reportMembers || []} attendance={pageData.reportAttendance || []} payments={pageData.reportPayments || []} grades={pageData.reportGrades || []} events={pageData.reportEvents || []} assignments={pageData.reportAssignments || []} auditLogs={pageData.reportAuditLogs || []} summary={pageData.reportSummary} loading={loading} onBackup={downloadBackup} onRestore={restoreBackup} />}
@@ -983,9 +983,15 @@ function AttendanceView({ rows, students, teachers, classes, memberType, onMembe
     </div>;
 }
 
-function PaymentsView({ rows, classes, loading, onEdit }) {
+function PaymentsView({ rows, students = [], classes, loading, onEdit }) {
     const [filter, setFilter] = useState('semua');
-    const filteredRows = rows.filter((item) => filter === 'semua' || item.status === filter);
+    const studentsById = new Map(students.map((student) => [student.id, student]));
+    const filteredRows = rows
+        .filter((item) => filter === 'semua' || item.status === filter)
+        .map((item) => ({
+            ...item,
+            studentName: item.studentName || studentsById.get(item.studentId)?.fullName || 'Siswa tidak ditemukan',
+        }));
     const paidTotal = rows.filter((item) => item.status === 'lunas').reduce((sum, item) => sum + (item.amount || 0), 0);
     const pendingCount = rows.filter((item) => item.status !== 'lunas').length;
     return <div className="content-stack">
