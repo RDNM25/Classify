@@ -13,6 +13,8 @@ export default function resourceHandler(req, res) {
     return res.status(400).json({ error: 'Data tidak ditemukan.' });
   }
 
-  req.url = `/api/resources/${encodeURIComponent(resource)}${id ? `/${encodeURIComponent(id)}` : ''}`;
+  req.url = resource === 'support-feedback'
+    ? `/api/support-feedback${id ? `/${encodeURIComponent(id)}` : ''}`
+    : `/api/resources/${encodeURIComponent(resource)}${id ? `/${encodeURIComponent(id)}` : ''}`;
   return app(req, res);
 }

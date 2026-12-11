@@ -30,6 +30,14 @@
       "destination": "/api/members?__classify_member_id=:id&__classify_member_action=account"
     },
     {
+      "source": "/api/support-feedback",
+      "destination": "/api/resources/support-feedback"
+    },
+    {
+      "source": "/api/support-feedback/:id",
+      "destination": "/api/resources/support-feedback/:id"
+    },
+    {
       "source": "/api/:resource/:id",
       "destination": "/api/:resource?__classify_record_id=:id"
     }
