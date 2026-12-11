@@ -10,6 +10,7 @@ Recent cross-app migrations add:
 - `20261210073000_classify_teacher_announcements_profile_feedback.sql`: class announcements, teacher profile updates, user feedback, and notification rows.
 - `20261210080000_classify_shared_learning_materials.sql`: private learning-material uploads with teacher/student access rules.
 - `20261210081000_classify_assignment_attachments.sql`: private task attachments, role-scoped student/teacher access, and the teacher's submitted/not-submitted roster.
+- `20261211090000_fix_cross_device_material_upload_mime.sql`: accepts mobile file providers that report a generic MIME type while enforcing the supported file extensions.
 
 The timestamped SQL files are source history. They are not evidence that the live Supabase project has been migrated; verify the live RPCs and policies before release. The Classify production project currently has all five latest feature migrations deployed and recorded, and its PostgREST API exposes the resulting tables and columns. Its live migration ledger still has 13 source-version gaps from older, divergent history. Review those versions against the live schema before using a blanket migration push; the old chain includes legacy cleanup and data deletion operations.
 
